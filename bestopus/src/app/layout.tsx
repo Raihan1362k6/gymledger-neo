@@ -6,9 +6,9 @@ import "@fontsource-variable/jetbrains-mono";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "GymLedger Neo: run the gym, not the spreadsheet",
+  title: "GymLedger Neo: your whole gym, in one ledger",
   description:
-    "Members, fees, receipts, PT, payroll and attendance in one fast app, with WhatsApp reminders built in.",
+    "Members, fees, receipts, check-ins and staff pay in one fast app, with WhatsApp reminders and an assistant that answers from your own numbers.",
 };
 
 export const viewport: Viewport = {
