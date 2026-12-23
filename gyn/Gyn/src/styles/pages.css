@@ -1366,6 +1366,20 @@
   border-color: rgba(var(--accent-rgb), 0.7);
   background: rgba(var(--accent-rgb), 0.09);
 }
+.auth__error {
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 120, 110, 0.4);
+  background: rgba(255, 120, 110, 0.08);
+  color: #ffb4ad;
+  font-size: 11px;
+  line-height: 1.5;
+}
+.auth__error--info {
+  border-color: rgba(var(--accent-rgb), 0.4);
+  background: rgba(var(--accent-rgb), 0.08);
+  color: var(--accent);
+}
 .auth__form {
   display: flex;
   flex-direction: column;

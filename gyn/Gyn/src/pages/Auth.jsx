@@ -24,7 +24,7 @@ const LOGIN_TYPES = [
 ]
 
 export default function Auth() {
-  const { login, updateGym, gym, metrics, toast } = useStore()
+  const { login, signUp, resetPassword, loginDemo, authConfigured, gym, metrics, toast } = useStore()
   const location = useLocation()
   const navigate = useNavigate()
   const register = location.pathname === '/register'
@@ -33,27 +33,60 @@ export default function Auth() {
   const [gymName, setGymName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
 
-  const submit = (e) => {
+  const submit = async (e) => {
     e.preventDefault()
-    if (!email.trim() || password.length < 4) {
-      toast('Enter an email and a password of at least 4 characters', 'error')
+    setError('')
+    setNotice('')
+    if (!email.trim() || !email.includes('@')) {
+      setError('Enter a valid email address.')
       return
     }
-    if (register) {
-      updateGym({
-        name: gymName.trim() || 'My Gym',
-        ownerName: name.trim() || 'Owner',
-        email: email.trim(),
-      })
-      toast('Gym created — welcome to GymLedger Neo')
+    if (password.length < 6) {
+      setError('Enter a password of at least 6 characters.')
+      return
     }
-    login(email.trim(), register ? 'owner' : loginType)
-    navigate('/dashboard')
+    if (!authConfigured) {
+      setError('Real sign-in is not active yet. The site owner must add the login service keys.')
+      return
+    }
+    setBusy(true)
+    const result = register
+      ? await signUp(email.trim(), password, { name: name.trim(), gymName: gymName.trim() })
+      : await login(email.trim(), password, loginType)
+    setBusy(false)
+    if (result.ok) {
+      if (register) toast('Gym created — welcome to GymLedger Neo')
+      navigate('/dashboard')
+      return
+    }
+    if (result.needsConfirm) setNotice(result.message)
+    else setError(result.message || 'Something went wrong. Try again.')
+  }
+
+  const forgotPassword = async () => {
+    setError('')
+    setNotice('')
+    if (!email.trim() || !email.includes('@')) {
+      setError('Type your email first, then click Forgot password.')
+      return
+    }
+    if (!authConfigured) {
+      setError('Real sign-in is not active yet. The site owner must add the login service keys.')
+      return
+    }
+    setBusy(true)
+    const result = await resetPassword(email.trim())
+    setBusy(false)
+    if (result.ok) setNotice('Password reset link sent. Check your email.')
+    else setError(result.message || 'Could not send the reset email.')
   }
 
   const demoLogin = () => {
-    login('owner@ironforge.fit', 'owner')
+    loginDemo()
     navigate('/dashboard')
   }
 
@@ -140,6 +173,12 @@ export default function Auth() {
             </div>
           )}
 
+          {!authConfigured && (
+            <div className="auth__error auth__error--info" style={{ marginBottom: 14 }}>
+              Real sign-in is not connected yet. You can still use the demo gym below.
+            </div>
+          )}
+
           <form className="auth__form" onSubmit={submit}>
             {register && (
               <>
@@ -174,13 +213,15 @@ export default function Auth() {
                 <input type="checkbox" defaultChecked style={{ accentColor: 'var(--accent)' }} /> Keep me signed in
               </span>
               {!register && (
-                <button type="button" className="dim" style={{ background: 'none', border: 0, fontSize: 10.5, color: 'var(--accent)' }} onClick={() => toast('Password reset is demo-only — just sign in', 'info')}>
+                <button type="button" className="dim" style={{ background: 'none', border: 0, fontSize: 10.5, color: 'var(--accent)' }} onClick={forgotPassword}>
                   Forgot password?
                 </button>
               )}
             </div>
-            <button className="btn btn--primary btn--lg btn--block" type="submit">
-              {register ? 'Create workspace' : 'Sign in'} <ArrowRight />
+            {error && <div className="auth__error" role="alert">{error}</div>}
+            {notice && <div className="auth__error auth__error--info" role="status">{notice}</div>}
+            <button className="btn btn--primary btn--lg btn--block" type="submit" disabled={busy}>
+              {busy ? (register ? 'Creating account…' : 'Signing in…') : register ? 'Create workspace' : 'Sign in'} <ArrowRight />
             </button>
           </form>
 

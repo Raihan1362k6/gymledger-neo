@@ -2,13 +2,22 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { makeSeed } from './data/seed'
 import { addDays, addMonths, iso, parseDate, uid, daysBetween, monthKey, fmtDate, money } from './lib/utils'
 import { computeStats } from './lib/stats'
+import { supabase, authConfigured } from './lib/supabase'
 
-const STORAGE_KEY = 'gymledger_neo_v1'
+const STORAGE_PREFIX = 'gymledger_neo_v1'
 const StoreContext = createContext(null)
 
-function loadInitial() {
+// Each account gets its own workspace in this browser. The demo gym and the
+// signed-out state keep their own copies too.
+function workspaceKey(auth) {
+  if (auth?.userId) return `${STORAGE_PREFIX}:${auth.userId}`
+  if (auth?.demo) return `${STORAGE_PREFIX}:demo`
+  return `${STORAGE_PREFIX}:guest`
+}
+
+function readWorkspace(key) {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY)
+    const raw = localStorage.getItem(key)
     if (raw) {
       const parsed = JSON.parse(raw)
       if (parsed && parsed.version === 1 && parsed.members) return parsed
@@ -16,7 +25,11 @@ function loadInitial() {
   } catch {
     // ignore corrupted storage
   }
-  return makeSeed()
+  return null
+}
+
+function loadInitial() {
+  return readWorkspace(`${STORAGE_PREFIX}:guest`) || makeSeed()
 }
 
 export function StoreProvider({ children }) {
@@ -32,7 +45,7 @@ export function StoreProvider({ children }) {
   useEffect(() => {
     stateRef.current = state
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state))
+      localStorage.setItem(workspaceKey(state.auth), JSON.stringify(state))
     } catch {
       // storage full or blocked
     }
@@ -58,19 +71,121 @@ export function StoreProvider({ children }) {
   const metrics = useMemo(() => computeStats(state), [state])
 
   // ---------- auth ----------
-  const login = useCallback(
-    (email, role = 'owner') => {
-      commit({
-        ...stateRef.current,
-        auth: { authed: true, email: email || 'owner@ironforge.fit', role },
-      })
-      toast('Welcome back. Your gym is ready.')
+  const openWorkspace = useCallback(
+    (user, pickedRole) => {
+      const meta = user.user_metadata || {}
+      let ws = readWorkspace(`${STORAGE_PREFIX}:${user.id}`)
+      if (!ws) {
+        ws = makeSeed()
+        ws.gym = {
+          ...ws.gym,
+          name: meta.gym_name || ws.gym.name,
+          ownerName: meta.name || ws.gym.ownerName,
+          email: user.email || ws.gym.email,
+        }
+      }
+      ws.auth = {
+        authed: true,
+        email: user.email || '',
+        role: meta.role || pickedRole || 'owner',
+        userId: user.id,
+        demo: false,
+      }
+      commit(ws)
     },
-    [commit, toast],
+    [commit],
   )
+
+  // Real sign in with email and password (Supabase Auth).
+  const login = useCallback(
+    async (email, password, pickedRole = 'owner') => {
+      if (!supabase) return { ok: false, message: 'The login service is not connected yet.' }
+      const { data, error } = await supabase.auth.signInWithPassword({ email, password })
+      if (error) return { ok: false, message: error.message }
+      openWorkspace(data.user, pickedRole)
+      toast('Welcome back. Your gym is ready.')
+      return { ok: true }
+    },
+    [openWorkspace, toast],
+  )
+
+  // Real account creation. New sign-ups are always gym owners.
+  const signUp = useCallback(
+    async (email, password, extra = {}) => {
+      if (!supabase) return { ok: false, message: 'The login service is not connected yet.' }
+      const { data, error } = await supabase.auth.signUp({
+        email,
+        password,
+        options: {
+          data: {
+            name: extra.name || '',
+            gym_name: extra.gymName || '',
+            role: 'owner',
+          },
+        },
+      })
+      if (error) return { ok: false, message: error.message }
+      if (!data.session) {
+        return {
+          ok: false,
+          needsConfirm: true,
+          message: 'Check your email to confirm your account, then sign in.',
+        }
+      }
+      openWorkspace(data.user, 'owner')
+      return { ok: true }
+    },
+    [openWorkspace],
+  )
+
+  const resetPassword = useCallback(async (email) => {
+    if (!supabase) return { ok: false, message: 'The login service is not connected yet.' }
+    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: `${window.location.origin}/app/login`,
+    })
+    if (error) return { ok: false, message: error.message }
+    return { ok: true }
+  }, [])
+
+  // The demo gym stays local. It does not create a real account.
+  const loginDemo = useCallback(() => {
+    let ws = readWorkspace(`${STORAGE_PREFIX}:demo`)
+    if (!ws) {
+      const legacy = readWorkspace(STORAGE_PREFIX)
+      ws = legacy || makeSeed()
+      if (legacy) {
+        try {
+          localStorage.removeItem(STORAGE_PREFIX)
+        } catch {
+          // ignore
+        }
+      }
+    }
+    ws.auth = { authed: true, email: 'owner@ironforge.fit', role: 'owner', userId: null, demo: true }
+    commit(ws)
+    toast('Welcome to the demo gym.')
+  }, [commit, toast])
+
   const logout = useCallback(() => {
-    commit({ ...stateRef.current, auth: { authed: false, email: '', role: '' } })
+    if (stateRef.current?.auth?.userId) {
+      try {
+        supabase?.auth.signOut()
+      } catch {
+        // ignore network errors on sign out
+      }
+    }
+    const guest = readWorkspace(`${STORAGE_PREFIX}:guest`) || makeSeed()
+    commit({ ...guest, auth: { authed: false, email: '', role: '', userId: null, demo: false } })
   }, [commit])
+
+  // Pick up an existing real session when the app loads.
+  useEffect(() => {
+    if (!supabase) return
+    supabase.auth.getSession().then(({ data }) => {
+      const user = data?.session?.user
+      if (user) openWorkspace(user, user.user_metadata?.role)
+    })
+  }, [openWorkspace])
 
   // ---------- members ----------
   const addMember = useCallback(
@@ -799,6 +914,7 @@ export function StoreProvider({ children }) {
   const resetDemo = useCallback(() => {
     const seed = makeSeed()
     seed.gym.theme = stateRef.current.gym.theme
+    seed.auth = stateRef.current.auth
     commit(seed)
     toast('Demo data restored')
   }, [commit, toast])
@@ -809,7 +925,11 @@ export function StoreProvider({ children }) {
     toasts,
     toast,
     dismissToast,
+    authConfigured,
     login,
+    signUp,
+    resetPassword,
+    loginDemo,
     logout,
     addMember,
     updateMember,

@@ -257,7 +257,7 @@ export function makeSeed() {
     devices,
     // Start signed out: the demo gym data is there, but the user must sign in
     // or pick "Enter the demo gym" on the login page.
-    auth: { authed: false, email: '', role: '' },
+    auth: { authed: false, email: '', role: '', userId: null, demo: false },
     meta: { createdAt: new Date().toISOString(), demo: true, lastReceipt: receipt },
   }
 }
