@@ -59,14 +59,17 @@ export function StoreProvider({ children }) {
 
   // ---------- auth ----------
   const login = useCallback(
-    (email) => {
-      commit({ ...stateRef.current, auth: { authed: true, email: email || 'owner@ironforge.fit' } })
+    (email, role = 'owner') => {
+      commit({
+        ...stateRef.current,
+        auth: { authed: true, email: email || 'owner@ironforge.fit', role },
+      })
       toast('Welcome back. Your gym is ready.')
     },
     [commit, toast],
   )
   const logout = useCallback(() => {
-    commit({ ...stateRef.current, auth: { authed: false, email: '' } })
+    commit({ ...stateRef.current, auth: { authed: false, email: '', role: '' } })
   }, [commit])
 
   // ---------- members ----------

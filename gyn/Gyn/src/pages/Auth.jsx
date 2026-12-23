@@ -10,17 +10,25 @@ import {
   Sparkles,
   User,
   Building2,
+  Dumbbell,
   Zap,
 } from 'lucide-react'
 import { useStore } from '../store'
 import { Field } from '../components/ui'
 import { money } from '../lib/utils'
 
+const LOGIN_TYPES = [
+  { key: 'member', label: 'Member Login', icon: User },
+  { key: 'trainer', label: 'Trainer Login', icon: Dumbbell },
+  { key: 'owner', label: 'Gym Owner Login', icon: Building2 },
+]
+
 export default function Auth() {
   const { login, updateGym, gym, metrics, toast } = useStore()
   const location = useLocation()
   const navigate = useNavigate()
   const register = location.pathname === '/register'
+  const [loginType, setLoginType] = useState('owner')
   const [name, setName] = useState('')
   const [gymName, setGymName] = useState('')
   const [email, setEmail] = useState('')
@@ -40,12 +48,12 @@ export default function Auth() {
       })
       toast('Gym created — welcome to GymLedger Neo')
     }
-    login(email.trim())
+    login(email.trim(), register ? 'owner' : loginType)
     navigate('/dashboard')
   }
 
   const demoLogin = () => {
-    login('owner@ironforge.fit')
+    login('owner@ironforge.fit', 'owner')
     navigate('/dashboard')
   }
 
@@ -113,6 +121,24 @@ export default function Auth() {
               ? 'Create a workspace in seconds. The demo data is already inside.'
               : `Sign in to ${gym.name}.`}
           </p>
+
+          {!register && (
+            <div className="auth__roles" role="tablist" aria-label="Login type">
+              {LOGIN_TYPES.map(({ key, label, icon: Icon }) => (
+                <button
+                  key={key}
+                  type="button"
+                  role="tab"
+                  aria-selected={loginType === key}
+                  className={`auth__role${loginType === key ? ' is-active' : ''}`}
+                  onClick={() => setLoginType(key)}
+                >
+                  <Icon />
+                  <span>{label}</span>
+                </button>
+              ))}
+            </div>
+          )}
 
           <form className="auth__form" onSubmit={submit}>
             {register && (
