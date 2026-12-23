@@ -1,6 +1,5 @@
-export const APP_URL = (
-  process.env.NEXT_PUBLIC_APP_URL ?? "https://gymledger-neo-896pxv-preview.freebuff.site/app"
-).replace(/\/$/, "");
+/** The app lives under /app on the same site. Set NEXT_PUBLIC_APP_URL only for a separate host. */
+export const APP_URL = (process.env.NEXT_PUBLIC_APP_URL ?? "/app").replace(/\/$/, "");
 
 export const LOGIN_URL = `${APP_URL}/login`;
 export const REGISTER_URL = `${APP_URL}/register`;

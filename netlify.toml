@@ -1,0 +1,10 @@
+# Netlify build for the joined site:
+# landing page at / and the gyn app at /app/.
+[build]
+  command = "bash netlify/build.sh"
+  publish = "gyn/site/dist"
+
+[build.environment]
+  NODE_VERSION = "22"
+  NPM_FLAGS = "--no-audit --no-fund"
+  NEXT_TELEMETRY_DISABLED = "1"
