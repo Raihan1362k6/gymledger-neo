@@ -34,18 +34,15 @@ function RequireAuth() {
   return auth?.authed ? <Layout /> : <Navigate to="/login" replace />
 }
 
-function PublicOnly({ children }) {
-  const { auth } = useStore()
-  return auth?.authed ? <Navigate to="/dashboard" replace /> : children
-}
-
 function Router() {
   return (
     <>
       <ScrollToTop />
       <Routes>
-        <Route path="/login" element={<PublicOnly><Auth /></PublicOnly>} />
-        <Route path="/register" element={<PublicOnly><Auth /></PublicOnly>} />
+        {/* Always show the sign-in and sign-up pages, even if a demo
+            session is still saved in the browser. */}
+        <Route path="/login" element={<Auth />} />
+        <Route path="/register" element={<Auth />} />
         <Route element={<RequireAuth />}>
           <Route path="/" element={<Navigate to="/dashboard" replace />} />
           <Route path="/dashboard" element={<Dashboard />} />

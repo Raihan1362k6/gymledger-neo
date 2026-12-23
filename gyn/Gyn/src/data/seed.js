@@ -255,7 +255,9 @@ export function makeSeed() {
     sentMessages,
     inbox,
     devices,
-    auth: { authed: true, email: 'owner@ironforge.fit' },
+    // Start signed out: the demo gym data is there, but the user must sign in
+    // or pick "Enter the demo gym" on the login page.
+    auth: { authed: false, email: '' },
     meta: { createdAt: new Date().toISOString(), demo: true, lastReceipt: receipt },
   }
 }
