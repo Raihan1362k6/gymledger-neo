@@ -1,0 +1,861 @@
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { makeSeed } from './data/seed'
+import { addDays, addMonths, iso, parseDate, uid, daysBetween, monthKey, fmtDate, money } from './lib/utils'
+import { computeStats } from './lib/stats'
+
+const STORAGE_KEY = 'gymledger_neo_v1'
+const StoreContext = createContext(null)
+
+function loadInitial() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY)
+    if (raw) {
+      const parsed = JSON.parse(raw)
+      if (parsed && parsed.version === 1 && parsed.members) return parsed
+    }
+  } catch {
+    // ignore corrupted storage
+  }
+  return makeSeed()
+}
+
+export function StoreProvider({ children }) {
+  const [state, setState] = useState(loadInitial)
+  const stateRef = useRef(state)
+  const [toasts, setToasts] = useState([])
+
+  const commit = useCallback((next) => {
+    stateRef.current = next
+    setState(next)
+  }, [])
+
+  useEffect(() => {
+    stateRef.current = state
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state))
+    } catch {
+      // storage full or blocked
+    }
+  }, [state])
+
+  useEffect(() => {
+    const theme = state.gym?.theme || 'green'
+    document.documentElement.setAttribute('data-theme', theme)
+  }, [state.gym?.theme])
+
+  const toast = useCallback((message, type = 'success') => {
+    const id = uid('toast')
+    setToasts((prev) => [...prev, { id, message, type }])
+    window.setTimeout(() => {
+      setToasts((prev) => prev.filter((t) => t.id !== id))
+    }, 3800)
+  }, [])
+
+  const dismissToast = useCallback((id) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id))
+  }, [])
+
+  const metrics = useMemo(() => computeStats(state), [state])
+
+  // ---------- auth ----------
+  const login = useCallback(
+    (email) => {
+      commit({ ...stateRef.current, auth: { authed: true, email: email || 'owner@ironforge.fit' } })
+      toast('Welcome back. Your gym is ready.')
+    },
+    [commit, toast],
+  )
+  const logout = useCallback(() => {
+    commit({ ...stateRef.current, auth: { authed: false, email: '' } })
+  }, [commit])
+
+  // ---------- members ----------
+  const addMember = useCallback(
+    (data, opts = {}) => {
+      const current = stateRef.current
+      const plan = current.plans.find((p) => p.id === data.planId) || current.plans[0]
+      const start = data.startDate || iso()
+      const expiry = data.expiry || addMonths(plan.months, parseDate(start))
+      const member = {
+        id: uid('m'),
+        name: data.name?.trim() || 'New Member',
+        phone: data.phone || '',
+        email: data.email || '',
+        planId: plan.id,
+        joinDate: start,
+        startDate: start,
+        expiry,
+        status: 'active',
+        dues: Number(data.dues) || 0,
+        lastSeen: 0,
+        notes: data.notes || '',
+        gender: data.gender || 'other',
+        dob: data.dob || '',
+        address: data.address || '',
+        emergency: data.emergency || '',
+        frozenAt: null,
+        createdAt: new Date().toISOString(),
+      }
+      commit({ ...current, members: [member, ...current.members] })
+      if (!opts.silent) toast(`${member.name} added to ${plan.name}`)
+      return member
+    },
+    [commit, toast],
+  )
+
+  const updateMember = useCallback(
+    (id, patch) => {
+      const current = stateRef.current
+      commit({
+        ...current,
+        members: current.members.map((m) => (m.id === id ? { ...m, ...patch } : m)),
+      })
+    },
+    [commit],
+  )
+
+  const deleteMember = useCallback(
+    (id) => {
+      const current = stateRef.current
+      const member = current.members.find((m) => m.id === id)
+      commit({
+        ...current,
+        members: current.members.filter((m) => m.id !== id),
+        memberAttendance: current.memberAttendance.filter((a) => a.memberId !== id),
+        ptPackages: current.ptPackages.filter((p) => p.memberId !== id),
+      })
+      toast(`${member?.name || 'Member'} removed`, 'info')
+    },
+    [commit, toast],
+  )
+
+  const bulkAddMembers = useCallback(
+    (rows) => {
+      const current = stateRef.current
+      const planMap = Object.fromEntries(current.plans.map((p) => [p.name.toLowerCase(), p]))
+      const created = []
+      rows.forEach((row) => {
+        const plan = planMap[String(row.plan || row.Plan || 'monthly').toLowerCase()] || current.plans[0]
+        const start = row.startDate || row['Start date'] || iso()
+        const expiry = row.expiry || row.Expiry || addMonths(plan.months, parseDate(start))
+        created.push({
+          id: uid('m'),
+          name: row.name || row.Name || 'Imported member',
+          phone: row.phone || row.Phone || '',
+          email: row.email || row.Email || '',
+          planId: plan.id,
+          joinDate: start,
+          startDate: start,
+          expiry,
+          status: 'active',
+          dues: Number(row.dues || row.Dues) || 0,
+          lastSeen: 0,
+          notes: 'Imported from CSV',
+          gender: 'other',
+          dob: '',
+          address: '',
+          emergency: '',
+          frozenAt: null,
+          createdAt: new Date().toISOString(),
+        })
+      })
+      commit({ ...current, members: [...created, ...current.members] })
+      toast(`${created.length} members imported`)
+      return created.length
+    },
+    [commit, toast],
+  )
+
+  const freezeMember = useCallback(
+    (id) => {
+      const current = stateRef.current
+      const member = current.members.find((m) => m.id === id)
+      if (!member) return
+      if (member.status === 'frozen') {
+        const frozenDays = Math.max(0, daysBetween(member.frozenAt || iso(), iso()))
+        const nextExpiry = addDays(frozenDays, parseDate(member.expiry))
+        commit({
+          ...current,
+          members: current.members.map((m) =>
+            m.id === id ? { ...m, status: 'active', frozenAt: null, expiry: nextExpiry } : m,
+          ),
+        })
+        toast(`${member.name} unfrozen · expiry moved ${frozenDays} days`)
+      } else {
+        commit({
+          ...current,
+          members: current.members.map((m) => (m.id === id ? { ...m, status: 'frozen', frozenAt: iso() } : m)),
+        })
+        toast(`${member.name} frozen · clock stopped`)
+      }
+    },
+    [commit, toast],
+  )
+
+  // ---------- payments ----------
+  const recordPayment = useCallback(
+    (data) => {
+      const current = stateRef.current
+      const member = current.members.find((m) => m.id === data.memberId)
+      if (!member) return null
+      const plan = current.plans.find((p) => p.id === (data.planId || member.planId)) || current.plans[0]
+      const lastReceipt = current.meta?.lastReceipt || 100
+      const receiptNo = `GL-${lastReceipt + 1}`
+      let expiry = member.expiry
+      if (data.renew) {
+        const base = parseDate(member.expiry) > new Date() ? member.expiry : iso()
+        expiry = addMonths(plan.months, parseDate(base))
+      }
+      const payment = {
+        id: uid('pay'),
+        receiptNo,
+        memberId: member.id,
+        planId: plan.id,
+        amount: Number(data.amount) || 0,
+        discount: Number(data.discount) || 0,
+        method: data.method || 'UPI',
+        type: data.type || 'membership',
+        date: data.date || iso(),
+        createdAt: new Date().toISOString(),
+        note: data.note || '',
+        status: 'paid',
+      }
+      const nextDues = Math.max(0, Number(member.dues || 0) - payment.amount)
+      const members = current.members.map((m) =>
+        m.id === member.id
+          ? { ...m, dues: nextDues, expiry, status: m.status === 'frozen' ? 'frozen' : 'active', lastSeen: 0 }
+          : m,
+      )
+      commit({
+        ...current,
+        members,
+        payments: [payment, ...current.payments],
+        meta: { ...current.meta, lastReceipt: lastReceipt + 1 },
+      })
+      toast(`${money(payment.amount)} recorded · ${receiptNo}`)
+      return payment
+    },
+    [commit, toast],
+  )
+
+  const deletePayment = useCallback(
+    (id) => {
+      const current = stateRef.current
+      commit({ ...current, payments: current.payments.filter((p) => p.id !== id) })
+      toast('Payment entry removed', 'info')
+    },
+    [commit, toast],
+  )
+
+  // ---------- plans ----------
+  const savePlan = useCallback(
+    (plan) => {
+      const current = stateRef.current
+      if (plan.id) {
+        commit({ ...current, plans: current.plans.map((p) => (p.id === plan.id ? { ...p, ...plan } : p)) })
+        toast('Plan updated')
+      } else {
+        commit({ ...current, plans: [...current.plans, { ...plan, id: uid('p'), color: plan.color || '#3dffa2' }] })
+        toast('New plan created')
+      }
+    },
+    [commit, toast],
+  )
+
+  const deletePlan = useCallback(
+    (id) => {
+      const current = stateRef.current
+      if (current.members.some((m) => m.planId === id)) {
+        toast('This plan is in use. Deactivate it instead.', 'error')
+        return false
+      }
+      commit({ ...current, plans: current.plans.filter((p) => p.id !== id) })
+      toast('Plan deleted', 'info')
+      return true
+    },
+    [commit, toast],
+  )
+
+  // ---------- expenses ----------
+  const addExpense = useCallback(
+    (data) => {
+      const current = stateRef.current
+      const expense = { ...data, id: uid('e'), amount: Number(data.amount) || 0, date: data.date || iso() }
+      commit({ ...current, expenses: [expense, ...current.expenses] })
+      toast(`${money(expense.amount)} expense logged`)
+      return expense
+    },
+    [commit, toast],
+  )
+  const deleteExpense = useCallback(
+    (id) => {
+      const current = stateRef.current
+      commit({ ...current, expenses: current.expenses.filter((e) => e.id !== id) })
+      toast('Expense removed', 'info')
+    },
+    [commit, toast],
+  )
+
+  // ---------- attendance ----------
+  const checkIn = useCallback(
+    (memberId, opts = {}) => {
+      const current = stateRef.current
+      const member = current.members.find((m) => m.id === memberId)
+      if (!member) return { ok: false, message: 'Member not found' }
+      const today = iso()
+      const existing = current.memberAttendance.find((a) => a.memberId === memberId && a.date === today)
+      if (existing) return { ok: false, message: `${member.name} is already checked in today` }
+      const record = {
+        id: uid('att'),
+        memberId,
+        date: today,
+        checkIn: new Date().toISOString(),
+        checkOut: null,
+        source: opts.source || 'QR',
+      }
+      commit({
+        ...current,
+        memberAttendance: [record, ...current.memberAttendance],
+        members: current.members.map((m) => (m.id === memberId ? { ...m, lastSeen: 0 } : m)),
+      })
+      toast(`${member.name} checked in`)
+      return { ok: true, record }
+    },
+    [commit, toast],
+  )
+
+  const checkOut = useCallback(
+    (attendanceId) => {
+      const current = stateRef.current
+      commit({
+        ...current,
+        memberAttendance: current.memberAttendance.map((a) =>
+          a.id === attendanceId ? { ...a, checkOut: new Date().toISOString() } : a,
+        ),
+      })
+      toast('Checked out. Great session.')
+    },
+    [commit, toast],
+  )
+
+  // ---------- staff ----------
+  const saveStaff = useCallback(
+    (data) => {
+      const current = stateRef.current
+      if (data.id) {
+        commit({ ...current, staff: current.staff.map((s) => (s.id === data.id ? { ...s, ...data } : s)) })
+        toast('Staff details updated')
+      } else {
+        commit({ ...current, staff: [...current.staff, { ...data, id: uid('s'), status: 'active', lastPaid: null }] })
+        toast('Staff member added')
+      }
+    },
+    [commit, toast],
+  )
+
+  const deleteStaff = useCallback(
+    (id) => {
+      const current = stateRef.current
+      commit({
+        ...current,
+        staff: current.staff.filter((s) => s.id !== id),
+        staffAttendance: current.staffAttendance.filter((a) => a.staffId !== id),
+      })
+      toast('Staff member removed', 'info')
+    },
+    [commit, toast],
+  )
+
+  const markPayrollPaid = useCallback(() => {
+    const current = stateRef.current
+    commit({
+      ...current,
+      staff: current.staff.map((s) => ({ ...s, lastPaid: iso() })),
+    })
+    toast('Payroll marked as paid for this month')
+  }, [commit, toast])
+
+  const staffCheckIn = useCallback(
+    (staffId) => {
+      const current = stateRef.current
+      const staff = current.staff.find((s) => s.id === staffId)
+      if (!staff) return
+      const today = iso()
+      if (current.staffAttendance.some((a) => a.staffId === staffId && a.date === today)) {
+        toast(`${staff.name} is already clocked in today`, 'error')
+        return
+      }
+      commit({
+        ...current,
+        staffAttendance: [
+          {
+            id: uid('sa'),
+            staffId,
+            date: today,
+            in: new Date().toISOString(),
+            out: null,
+            status: 'in',
+          },
+          ...current.staffAttendance,
+        ],
+      })
+      toast(`${staff.name} clocked in`)
+    },
+    [commit, toast],
+  )
+
+  const staffCheckOut = useCallback(
+    (recordId) => {
+      const current = stateRef.current
+      commit({
+        ...current,
+        staffAttendance: current.staffAttendance.map((a) =>
+          a.id === recordId ? { ...a, out: new Date().toISOString(), status: 'present' } : a,
+        ),
+      })
+      toast('Staff clocked out')
+    },
+    [commit, toast],
+  )
+
+  // ---------- enquiries ----------
+  const addEnquiry = useCallback(
+    (data) => {
+      const current = stateRef.current
+      const enquiry = {
+        ...data,
+        id: uid('q'),
+        status: data.status || 'new',
+        createdAt: new Date().toISOString(),
+      }
+      commit({ ...current, enquiries: [enquiry, ...current.enquiries] })
+      toast(`${enquiry.name} added to enquiries`)
+      return enquiry
+    },
+    [commit, toast],
+  )
+
+  const updateEnquiry = useCallback(
+    (id, patch) => {
+      const current = stateRef.current
+      commit({ ...current, enquiries: current.enquiries.map((q) => (q.id === id ? { ...q, ...patch } : q)) })
+    },
+    [commit],
+  )
+
+  const deleteEnquiry = useCallback(
+    (id) => {
+      const current = stateRef.current
+      commit({ ...current, enquiries: current.enquiries.filter((q) => q.id !== id) })
+      toast('Enquiry deleted', 'info')
+    },
+    [commit, toast],
+  )
+
+  const convertEnquiry = useCallback(
+    (id, planId) => {
+      const current = stateRef.current
+      const enquiry = current.enquiries.find((q) => q.id === id)
+      if (!enquiry) return null
+      const plan = current.plans.find((p) => p.id === planId) || current.plans[0]
+      const member = {
+        id: uid('m'),
+        name: enquiry.name,
+        phone: enquiry.phone,
+        email: '',
+        planId: plan.id,
+        joinDate: iso(),
+        startDate: iso(),
+        expiry: addMonths(plan.months),
+        status: 'active',
+        dues: Number(plan.price),
+        lastSeen: 0,
+        notes: `Converted from enquiry · ${enquiry.interest || ''}`,
+        gender: 'other',
+        dob: '',
+        address: '',
+        emergency: '',
+        frozenAt: null,
+        createdAt: new Date().toISOString(),
+      }
+      commit({
+        ...current,
+        members: [member, ...current.members],
+        enquiries: current.enquiries.map((q) => (q.id === id ? { ...q, status: 'converted' } : q)),
+      })
+      toast(`${enquiry.name} is now a member`)
+      return member
+    },
+    [commit, toast],
+  )
+
+  // ---------- PT ----------
+  const addPtPackage = useCallback(
+    (data) => {
+      const current = stateRef.current
+      const pack = {
+        ...data,
+        id: uid('pt'),
+        total: Number(data.total) || 8,
+        used: Number(data.used) || 0,
+        price: Number(data.price) || 0,
+        createdAt: iso(),
+      }
+      commit({ ...current, ptPackages: [pack, ...current.ptPackages] })
+      toast('PT package added')
+      return pack
+    },
+    [commit, toast],
+  )
+
+  const logSession = useCallback(
+    (id) => {
+      const current = stateRef.current
+      const pack = current.ptPackages.find((p) => p.id === id)
+      if (!pack) return false
+      if (pack.used >= pack.total) {
+        toast('This package is used up. Sell a new pack.', 'error')
+        return false
+      }
+      commit({
+        ...current,
+        ptPackages: current.ptPackages.map((p) => (p.id === id ? { ...p, used: p.used + 1 } : p)),
+        ptSessions: [
+          {
+            id: uid('ps'),
+            packageId: id,
+            memberId: pack.memberId,
+            trainer: pack.trainer,
+            date: new Date().toISOString(),
+            note: '',
+          },
+          ...(current.ptSessions || []),
+        ],
+      })
+      const member = current.members.find((m) => m.id === pack.memberId)
+      toast(`Session logged for ${member?.name || 'member'} · ${pack.used + 1}/${pack.total}`)
+      return true
+    },
+    [commit, toast],
+  )
+
+  const deletePtPackage = useCallback(
+    (id) => {
+      const current = stateRef.current
+      commit({ ...current, ptPackages: current.ptPackages.filter((p) => p.id !== id) })
+      toast('PT package removed', 'info')
+    },
+    [commit, toast],
+  )
+
+  // ---------- messages ----------
+  const renderTemplate = useCallback((type, member) => {
+    const current = stateRef.current
+    const tpl = current.gym.whatsapp.templates[type]
+    if (!tpl) return ''
+    const plan = current.plans.find((p) => p.id === member.planId)
+    return tpl.text
+      .replaceAll('{name}', member.name.split(' ')[0])
+      .replaceAll('{gym}', current.gym.name)
+      .replaceAll('{plan}', plan?.name || 'membership')
+      .replaceAll('{days}', String(Math.max(0, daysBetween(iso(), member.expiry))))
+      .replaceAll('{expiry}', fmtDate(member.expiry))
+      .replaceAll('{dues}', String(member.dues))
+      .replaceAll('{amount}', String(plan?.price || ''))
+      .replaceAll('{receipt}', 'NEW')
+      .replaceAll('{sessions}', '1')
+  }, [])
+
+  const sendTemplate = useCallback(
+    (type, memberId) => {
+      const current = stateRef.current
+      const member = current.members.find((m) => m.id === memberId)
+      if (!member) return
+      const text = renderTemplate(type, member)
+      const message = {
+        id: uid('msg'),
+        type,
+        memberId,
+        text,
+        to: member.name,
+        date: new Date().toISOString(),
+        status: 'sent',
+      }
+      commit({
+        ...current,
+        sentMessages: [message, ...current.sentMessages],
+        gym: {
+          ...current.gym,
+          whatsapp: { ...current.gym.whatsapp, used: current.gym.whatsapp.used + 1 },
+        },
+      })
+      toast(`WhatsApp sent to ${member.name}`)
+    },
+    [commit, renderTemplate, toast],
+  )
+
+  const sendAnnouncement = useCallback(
+    (text, audience = 'active') => {
+      const current = stateRef.current
+      const targets =
+        audience === 'all'
+          ? current.members
+          : current.members.filter((m) => m.status !== 'inactive')
+      const messages = targets.map((m) => ({
+        id: uid('msg'),
+        type: 'announcement',
+        memberId: m.id,
+        text,
+        to: m.name,
+        date: new Date().toISOString(),
+        status: 'sent',
+      }))
+      commit({
+        ...current,
+        sentMessages: [...messages, ...current.sentMessages],
+        gym: {
+          ...current.gym,
+          whatsapp: { ...current.gym.whatsapp, used: current.gym.whatsapp.used + messages.length },
+        },
+      })
+      toast(`Announcement sent to ${messages.length} members`)
+    },
+    [commit, toast],
+  )
+
+  const markInboxRead = useCallback(
+    (id) => {
+      const current = stateRef.current
+      commit({ ...current, inbox: current.inbox.map((m) => (m.id === id ? { ...m, unread: false } : m)) })
+    },
+    [commit],
+  )
+
+  const replyInbox = useCallback(
+    (id, text) => {
+      const current = stateRef.current
+      const thread = current.inbox.find((m) => m.id === id)
+      if (!thread) return
+      const message = {
+        id: uid('msg'),
+        type: 'reply',
+        memberId: thread.memberId,
+        text,
+        to: thread.name,
+        date: new Date().toISOString(),
+        status: 'sent',
+      }
+      commit({
+        ...current,
+        inbox: current.inbox.map((m) => (m.id === id ? { ...m, unread: false } : m)),
+        sentMessages: [message, ...current.sentMessages],
+      })
+      toast(`Reply sent to ${thread.name}`)
+    },
+    [commit, toast],
+  )
+
+  const toggleTemplate = useCallback(
+    (key) => {
+      const current = stateRef.current
+      const tpl = current.gym.whatsapp.templates[key]
+      commit({
+        ...current,
+        gym: {
+          ...current.gym,
+          whatsapp: {
+            ...current.gym.whatsapp,
+            templates: { ...current.gym.whatsapp.templates, [key]: { ...tpl, on: !tpl.on } },
+          },
+        },
+      })
+    },
+    [commit],
+  )
+
+  const updateTemplate = useCallback(
+    (key, patch) => {
+      const current = stateRef.current
+      commit({
+        ...current,
+        gym: {
+          ...current.gym,
+          whatsapp: {
+            ...current.gym.whatsapp,
+            templates: {
+              ...current.gym.whatsapp.templates,
+              [key]: { ...current.gym.whatsapp.templates[key], ...patch },
+            },
+          },
+        },
+      })
+    },
+    [commit],
+  )
+
+  // ---------- devices ----------
+  const addDevice = useCallback(
+    (data) => {
+      const current = stateRef.current
+      commit({
+        ...current,
+        devices: [
+          ...current.devices,
+          {
+            ...data,
+            id: uid('d'),
+            status: 'offline',
+            lastSync: null,
+            doorBlock: false,
+          },
+        ],
+      })
+      toast('Device added. Turn it on to sync.')
+    },
+    [commit, toast],
+  )
+
+  const syncDevice = useCallback(
+    (id) => {
+      const current = stateRef.current
+      commit({
+        ...current,
+        devices: current.devices.map((d) =>
+          d.id === id ? { ...d, status: 'online', lastSync: new Date().toISOString() } : d,
+        ),
+      })
+      toast('Device synced · door access rules updated')
+    },
+    [commit, toast],
+  )
+
+  const toggleDevice = useCallback(
+    (id) => {
+      const current = stateRef.current
+      commit({
+        ...current,
+        devices: current.devices.map((d) => (d.id === id ? { ...d, doorBlock: !d.doorBlock } : d)),
+      })
+    },
+    [commit],
+  )
+
+  const deleteDevice = useCallback(
+    (id) => {
+      const current = stateRef.current
+      commit({ ...current, devices: current.devices.filter((d) => d.id !== id) })
+      toast('Device removed', 'info')
+    },
+    [commit, toast],
+  )
+
+  // ---------- settings ----------
+  const updateGym = useCallback(
+    (patch) => {
+      const current = stateRef.current
+      commit({ ...current, gym: { ...current.gym, ...patch } })
+    },
+    [commit],
+  )
+
+  const setTheme = useCallback(
+    (theme) => {
+      const current = stateRef.current
+      commit({ ...current, gym: { ...current.gym, theme } })
+    },
+    [commit],
+  )
+
+  const exportData = useCallback(() => {
+    const blob = new Blob([JSON.stringify(stateRef.current, null, 2)], { type: 'application/json' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `gymledger-backup-${iso()}.json`
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(url), 500)
+    toast('Backup downloaded')
+  }, [toast])
+
+  const importData = useCallback(
+    (raw) => {
+      try {
+        const parsed = JSON.parse(raw)
+        if (!parsed.members || !parsed.plans) throw new Error('bad file')
+        commit(parsed)
+        toast('Backup restored')
+        return true
+      } catch {
+        toast('That file does not look like a GymLedger backup', 'error')
+        return false
+      }
+    },
+    [commit, toast],
+  )
+
+  const resetDemo = useCallback(() => {
+    const seed = makeSeed()
+    seed.gym.theme = stateRef.current.gym.theme
+    commit(seed)
+    toast('Demo data restored')
+  }, [commit, toast])
+
+  const value = {
+    ...state,
+    metrics,
+    toasts,
+    toast,
+    dismissToast,
+    login,
+    logout,
+    addMember,
+    updateMember,
+    deleteMember,
+    bulkAddMembers,
+    freezeMember,
+    recordPayment,
+    deletePayment,
+    savePlan,
+    deletePlan,
+    addExpense,
+    deleteExpense,
+    checkIn,
+    checkOut,
+    saveStaff,
+    deleteStaff,
+    markPayrollPaid,
+    staffCheckIn,
+    staffCheckOut,
+    addEnquiry,
+    updateEnquiry,
+    deleteEnquiry,
+    convertEnquiry,
+    addPtPackage,
+    logSession,
+    deletePtPackage,
+    renderTemplate,
+    sendTemplate,
+    sendAnnouncement,
+    markInboxRead,
+    replyInbox,
+    toggleTemplate,
+    updateTemplate,
+    addDevice,
+    syncDevice,
+    toggleDevice,
+    deleteDevice,
+    updateGym,
+    setTheme,
+    exportData,
+    importData,
+    resetDemo,
+  }
+
+  return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>
+}
+
+export function useStore() {
+  const ctx = useContext(StoreContext)
+  if (!ctx) throw new Error('useStore must be used inside StoreProvider')
+  return ctx
+}

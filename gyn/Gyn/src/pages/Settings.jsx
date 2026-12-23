@@ -1,0 +1,383 @@
+import { useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import {
+  BadgeCheck,
+  CreditCard,
+  Database,
+  Download,
+  Palette,
+  RotateCcw,
+  Save,
+  Settings2,
+  ShieldCheck,
+  Upload,
+  User,
+  Wallet,
+  Zap,
+} from 'lucide-react'
+import { useStore } from '../store'
+import { Badge, Field, Modal, PageHead } from '../components/ui'
+import { cx, daysLeft, fmtDate, fmtShortDate, money } from '../lib/utils'
+
+const THEMES = [
+  { id: 'green', label: 'Neon green', color: '#3dffa2' },
+  { id: 'blue', label: 'Electric blue', color: '#54a6ff' },
+  { id: 'violet', label: 'Ultra violet', color: '#b98cff' },
+  { id: 'amber', label: 'Solar amber', color: '#ffcf6b' },
+]
+
+const NAV = [
+  { id: 'profile', label: 'Gym profile', icon: User },
+  { id: 'appearance', label: 'Appearance', icon: Palette },
+  { id: 'whatsapp', label: 'WhatsApp', icon: Wallet },
+  { id: 'billing', label: 'Billing & plan', icon: CreditCard },
+  { id: 'data', label: 'Data & backup', icon: Database },
+]
+
+export default function Settings() {
+  const store = useStore()
+  const { gym, setTheme, updateGym, exportData, importData, resetDemo } = store
+  const [searchParams, setSearchParams] = useSearchParams()
+  const tab = searchParams.get('tab') || 'profile'
+  const [form, setForm] = useState({
+    name: gym.name,
+    ownerName: gym.ownerName,
+    phone: gym.phone,
+    email: gym.email,
+    address: gym.address,
+    gstin: gym.gstin,
+  })
+  const [resetOpen, setResetOpen] = useState(false)
+
+  const setTab = (id) => {
+    const next = new URLSearchParams(searchParams)
+    if (id === 'profile') next.delete('tab')
+    else next.set('tab', id)
+    setSearchParams(next)
+  }
+
+  const planDays = Math.max(0, daysLeft(gym.planEnds))
+
+  const handleFile = (e) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    const reader = new FileReader()
+    reader.onload = () => importData(String(reader.result))
+    reader.readAsText(file)
+    e.target.value = ''
+  }
+
+  return (
+    <div>
+      <PageHead
+        eyebrow="System"
+        title="Settings"
+        sub={`${gym.name} · ${gym.plan} plan · ${planDays} days remaining`}
+        actions={
+          <Badge tone="green"><ShieldCheck size={10} /> Data stored in India</Badge>
+        }
+      />
+
+      <div className="settings-layout">
+        <div className="settings-nav">
+          {NAV.map((n) => {
+            const Icon = n.icon
+            return (
+              <button key={n.id} className={cx('settings-nav__item', tab === n.id && 'active')} onClick={() => setTab(n.id)}>
+                <Icon /> {n.label}
+              </button>
+            )
+          })}
+        </div>
+
+        <div>
+          {tab === 'profile' && (
+            <>
+              <div className="card card--pad settings-section">
+                <div className="settings-section__title">Gym profile</div>
+                <div className="settings-section__sub">This shows on receipts and WhatsApp messages.</div>
+                <div className="form-grid">
+                  <Field label="Gym name">
+                    <input className="input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+                  </Field>
+                  <Field label="Owner name">
+                    <input className="input" value={form.ownerName} onChange={(e) => setForm({ ...form, ownerName: e.target.value })} />
+                  </Field>
+                  <Field label="Phone">
+                    <input className="input" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+                  </Field>
+                  <Field label="Email">
+                    <input className="input" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+                  </Field>
+                  <Field label="Address" className="span-2">
+                    <input className="input" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} />
+                  </Field>
+                  <Field label="GSTIN (optional)" className="span-2">
+                    <input className="input" value={form.gstin} onChange={(e) => setForm({ ...form, gstin: e.target.value })} />
+                  </Field>
+                </div>
+                <div className="row mt-3">
+                  <button
+                    className="btn btn--primary"
+                    onClick={() => {
+                      updateGym(form)
+                      store.toast('Gym profile saved')
+                    }}
+                  >
+                    <Save /> Save profile
+                  </button>
+                  <button className="btn btn--ghost" onClick={() => setForm({
+                    name: gym.name,
+                    ownerName: gym.ownerName,
+                    phone: gym.phone,
+                    email: gym.email,
+                    address: gym.address,
+                    gstin: gym.gstin,
+                  })}>
+                    Cancel
+                  </button>
+                </div>
+              </div>
+
+              <div className="card card--pad settings-section">
+                <div className="settings-section__title">Workspace</div>
+                <div className="settings-section__sub">Small preferences that change how the app feels.</div>
+                <div className="settings-row">
+                  <div><div className="settings-row__title">24-hour time</div><div className="settings-row__sub">Show check-ins as 18:42 instead of 6:42 pm</div></div>
+                  <span className="switch" />
+                </div>
+                <div className="settings-row">
+                  <div><div className="settings-row__title">Compact tables</div><div className="settings-row__sub">Fit more rows on a laptop screen</div></div>
+                  <span className="switch" />
+                </div>
+                <div className="settings-row">
+                  <div><div className="settings-row__title">Birthday wishes</div><div className="settings-row__sub">Send an automatic WhatsApp on the member's birthday</div></div>
+                  <span className={`switch ${gym.whatsapp.templates.birthday.on ? 'on' : ''}`} onClick={() => store.toggleTemplate('birthday')} />
+                </div>
+              </div>
+            </>
+          )}
+
+          {tab === 'appearance' && (
+            <div className="card card--pad settings-section">
+              <div className="settings-section__title">Appearance</div>
+              <div className="settings-section__sub">Pick the accent. The base stays deep black — easy on the eyes at 6am.</div>
+              <div className="theme-swatches">
+                {THEMES.map((t) => (
+                  <button
+                    key={t.id}
+                    className={cx('theme-swatch', gym.theme === t.id && 'active')}
+                    style={{ '--swatch': t.color }}
+                    onClick={() => {
+                      setTheme(t.id)
+                      store.toast(`${t.label} applied`, 'info')
+                    }}
+                  >
+                    <span className="theme-swatch__dot" />
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+              <div className="divider" />
+              <div className="settings-row">
+                <div><div className="settings-row__title">3D cursor</div><div className="settings-row__sub">The wireframe cube follows your mouse. Hidden on touch devices and reduced motion.</div></div>
+                <Badge tone="green">Always on</Badge>
+              </div>
+              <div className="settings-row">
+                <div><div className="settings-row__title">Card tilt</div><div className="settings-row__sub">Cards lean toward the pointer with a soft glare</div></div>
+                <Badge tone="green">Enabled</Badge>
+              </div>
+              <div className="settings-row">
+                <div><div className="settings-row__title">Background grid</div><div className="settings-row__sub">Subtle blueprint grid behind the content</div></div>
+                <Badge tone="green">Enabled</Badge>
+              </div>
+              <div className="mt-3">
+                <div className="card ai-teaser" style={{ maxWidth: 420 }}>
+                  <span className="ai-teaser__badge"><Palette /> Theme preview</span>
+                  <div className="ai-teaser__title">This is your accent.</div>
+                  <div className="ai-teaser__text">Buttons, charts, glows and the cursor cube all follow the accent colour.</div>
+                  <div className="row mt-2" style={{ gap: 7 }}>
+                    <button className="btn btn--primary btn--sm">Primary</button>
+                    <button className="btn btn--outline btn--sm">Outline</button>
+                    <span className="badge badge--green">Active</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {tab === 'whatsapp' && (
+            <>
+              <div className="card card--pad settings-section">
+                <div className="row-between">
+                  <div>
+                    <div className="settings-section__title">WhatsApp Business</div>
+                    <div className="settings-section__sub">Included with your plan · no per-message charge</div>
+                  </div>
+                  <Badge tone="green">Connected</Badge>
+                </div>
+                <div className="detail-row"><span className="detail-row__label">Business number</span><span className="detail-row__value mono">{gym.whatsapp.number}</span></div>
+                <div className="detail-row"><span className="detail-row__label">Monthly messages used</span><span className="detail-row__value">{gym.whatsapp.used} / {gym.whatsapp.monthlyLimit}</span></div>
+                <div className="progress mt-2"><span style={{ width: `${Math.min(100, (gym.whatsapp.used / gym.whatsapp.monthlyLimit) * 100)}%` }} /></div>
+              </div>
+              <div className="card card--pad settings-section">
+                <div className="settings-section__title">Automatic messages</div>
+                <div className="settings-section__sub">Switch off anything you would rather send yourself.</div>
+                {Object.entries(gym.whatsapp.templates).map(([key, t]) => (
+                  <div className="settings-row" key={key}>
+                    <div><div className="settings-row__title">{t.label}</div><div className="settings-row__sub">{t.text.slice(0, 86)}…</div></div>
+                    <button className={cx('switch', t.on && 'on')} onClick={() => store.toggleTemplate(key)} aria-label={`Toggle ${t.label}`} />
+                  </div>
+                ))}
+              </div>
+              <div className="card card--pad settings-section">
+                <div className="settings-section__title">Chat support</div>
+                <div className="settings-section__sub">A real person answers from the team.</div>
+                <div className="row-between">
+                  <div className="tiny dim">Mon–Sat, 10am–7pm IST</div>
+                  <button className="btn btn--outline btn--sm" onClick={() => window.open('https://wa.me/919707997114', '_blank')}>
+                    Open WhatsApp
+                  </button>
+                </div>
+              </div>
+            </>
+          )}
+
+          {tab === 'billing' && (
+            <>
+              <div className="card ai-teaser settings-section" style={{ padding: 22 }}>
+                <span className="ai-teaser__badge"><Zap /> Current plan</span>
+                <div className="row-between wrap" style={{ marginTop: 10, alignItems: 'flex-end' }}>
+                  <div>
+                    <div className="plan-card__name" style={{ fontSize: 22 }}>{gym.plan} · everything unlocked</div>
+                    <div className="tiny dim">Renews on {fmtDate(gym.planEnds)} · {planDays} days left</div>
+                    <div className="row mt-2" style={{ gap: 6 }}>
+                      <Badge tone="green">Unlimited members</Badge>
+                      <Badge tone="green">WhatsApp included</Badge>
+                      <Badge tone="green">AI assistant</Badge>
+                    </div>
+                  </div>
+                  <div className="plan-card__price" style={{ margin: 0 }}>
+                    {money(9999)}<span> / year</span>
+                  </div>
+                </div>
+                <div className="row mt-3" style={{ gap: 8 }}>
+                  <button className="btn btn--primary" onClick={() => store.toast('Billing portal is mocked in this demo', 'info')}>
+                    <CreditCard /> Manage billing
+                  </button>
+                  <button className="btn btn--ghost" onClick={() => setTab('data')}>
+                    <Download /> Download invoices
+                  </button>
+                </div>
+              </div>
+
+              <div className="card card--pad settings-section">
+                <div className="settings-section__title">Invoices</div>
+                <div className="settings-section__sub">Every plan is billed in INR, taxes included.</div>
+                {[
+                  { id: 'INV-2026-014', date: gym.planEnds, amount: 9999, status: 'Upcoming' },
+                  { id: 'INV-2025-014', date: fmtDate(new Date(new Date(gym.planEnds).setFullYear(new Date(gym.planEnds).getFullYear() - 1))), amount: 9999, status: 'Paid' },
+                  { id: 'INV-2024-014', date: '12 Dec 2024', amount: 4999, status: 'Paid' },
+                ].map((inv) => (
+                  <div className="settings-row" key={inv.id}>
+                    <div>
+                      <div className="settings-row__title mono" style={{ fontSize: 11 }}>{inv.id}</div>
+                      <div className="settings-row__sub">{inv.date}</div>
+                    </div>
+                    <div className="row" style={{ gap: 10 }}>
+                      <span className="mono" style={{ fontSize: 11.5 }}>{money(inv.amount)}</span>
+                      <Badge tone={inv.status === 'Paid' ? 'green' : 'amber'}>{inv.status}</Badge>
+                      <button className="btn btn--ghost btn--sm" onClick={() => store.toast('Invoice download is demo-only', 'info')}>
+                        <Download />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="card card--pad">
+                <div className="settings-section__title">Payment method</div>
+                <div className="settings-section__sub">No auto-renewal. Nothing to cancel.</div>
+                <div className="row-between">
+                  <div className="row" style={{ gap: 9 }}>
+                    <span className="kpi__icon"><CreditCard /></span>
+                    <div>
+                      <div style={{ fontSize: 12 }}>UPI · raihan@okhdfcbank</div>
+                      <div className="tiny dim">Used for the last renewal</div>
+                    </div>
+                  </div>
+                  <button className="btn btn--ghost btn--sm" onClick={() => store.toast('Payment method is mocked', 'info')}>Update</button>
+                </div>
+              </div>
+            </>
+          )}
+
+          {tab === 'data' && (
+            <>
+              <div className="card card--pad settings-section">
+                <div className="settings-section__title">Backup & restore</div>
+                <div className="settings-section__sub">Your demo data lives in this browser. Download a backup before clearing site data.</div>
+                <div className="row wrap">
+                  <button className="btn btn--primary" onClick={exportData}>
+                    <Download /> Download JSON backup
+                  </button>
+                  <label className="btn btn--ghost" style={{ cursor: 'pointer' }}>
+                    <Upload /> Import backup
+                    <input type="file" accept="application/json,.json" style={{ display: 'none' }} onChange={handleFile} />
+                  </label>
+                  <button className="btn btn--ghost" onClick={() => store.toast('Members, payments and payroll CSVs are on their pages', 'info')}>
+                    <Database /> CSV exports
+                  </button>
+                </div>
+                <div className="hint mt-2">The backup includes members, payments, expenses, staff, attendance, enquiries, PT packs, devices and settings.</div>
+              </div>
+
+              <div className="card card--pad settings-section">
+                <div className="settings-section__title">Storage</div>
+                <div className="settings-section__sub">Where the app keeps your demo data.</div>
+                <div className="detail-row"><span className="detail-row__label">Browser storage</span><span className="detail-row__value">{Math.round(JSON.stringify(store).length / 1024)} KB</span></div>
+                <div className="detail-row"><span className="detail-row__label">Members</span><span className="detail-row__value">{store.members.length}</span></div>
+                <div className="detail-row"><span className="detail-row__label">Payments</span><span className="detail-row__value">{store.payments.length}</span></div>
+                <div className="detail-row"><span className="detail-row__label">Attendance records</span><span className="detail-row__value">{store.memberAttendance.length}</span></div>
+              </div>
+
+              <div className="card card--pad" style={{ borderColor: 'rgba(var(--red-rgb),.25)' }}>
+                <div className="settings-section__title" style={{ color: 'var(--red)' }}>Danger zone</div>
+                <div className="settings-section__sub">Restore the original demo gym. Your current edits will be replaced.</div>
+                <button className="btn btn--danger" onClick={() => setResetOpen(true)}>
+                  <RotateCcw /> Reset demo data
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+
+      <Modal
+        open={resetOpen}
+        onClose={() => setResetOpen(false)}
+        title="Reset the demo?"
+        sub="Every change you made will be replaced by the original seed data. Download a backup first if you want to keep it."
+        size="sm"
+        footer={
+          <>
+            <button className="btn btn--ghost" onClick={() => setResetOpen(false)}>Cancel</button>
+            <button
+              className="btn btn--danger"
+              onClick={() => {
+                resetDemo()
+                setResetOpen(false)
+              }}
+            >
+              <RotateCcw /> Reset everything
+            </button>
+          </>
+        }
+      >
+        <div className="row" style={{ gap: 8, color: 'var(--muted)', fontSize: 11.5 }}>
+          <Settings2 size={15} /> The theme you picked will be kept.
+        </div>
+      </Modal>
+    </div>
+  )
+}

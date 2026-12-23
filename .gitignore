@@ -1,0 +1,16 @@
+node_modules/
+dist/
+out/
+.next/
+.wrangler/
+.open-next/
+freebuff-sites-build/
+.cloud-attachments/
+.freebuff/
+.shots/
+department-hub/
+.env
+.env.*
+*.log
+*.tsbuildinfo
+.DS_Store
