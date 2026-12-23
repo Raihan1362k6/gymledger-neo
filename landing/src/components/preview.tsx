@@ -150,7 +150,7 @@ export function Preview() {
               <iframe
                 className="screen screen-live"
                 src={links.live}
-                title="GymLedger Neo running live with demo data"
+                title="GymLedger Neo sign-in page"
               />
             )}
           </div>
@@ -158,8 +158,8 @@ export function Preview() {
       </div>
 
       <p className="preview-note">
-        The live app keeps its demo data in your browser, so nothing you do
-        there affects anyone else.{" "}
+        Sign in or create a workspace to use the app. It keeps its data in your
+        browser, so nothing you do there affects anyone else.{" "}
         <a href={links.live} target="_blank" rel="noreferrer">
           Open it in a new tab
         </a>

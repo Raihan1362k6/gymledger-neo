@@ -23,8 +23,8 @@ export default function Auth() {
   const register = location.pathname === '/register'
   const [name, setName] = useState('')
   const [gymName, setGymName] = useState('')
-  const [email, setEmail] = useState('owner@ironforge.fit')
-  const [password, setPassword] = useState('demo1234')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
 
   const submit = (e) => {
     e.preventDefault()
@@ -57,13 +57,13 @@ export default function Auth() {
           <span className="auth-orb auth-orb--2" />
           <span className="auth-orb auth-orb--3" />
         </div>
-        <Link to="/dashboard" className="brand" style={{ padding: 0 }}>
+        <a href="/" className="brand" style={{ padding: 0 }}>
           <span className="brand__mark">GL</span>
           <span className="brand__text">
             <span className="brand__name">GymLedger</span>
             <div className="brand__tag">Neo edition</div>
           </span>
-        </Link>
+        </a>
 
         <div className="auth__visual-inner">
           <div className="auth__eyebrow">Gym management · rebuilt</div>
@@ -111,7 +111,7 @@ export default function Auth() {
           <p className="auth__sub">
             {register
               ? 'Create a workspace in seconds. The demo data is already inside.'
-              : `Sign in to ${gym.name}. Demo credentials are filled in for you.`}
+              : `Sign in to ${gym.name}.`}
           </p>
 
           <form className="auth__form" onSubmit={submit}>

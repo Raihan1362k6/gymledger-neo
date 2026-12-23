@@ -1,6 +1,0 @@
-# App routes (React Router) are served by the app's own index.html.
-/app        /app/index.html  200
-/app/       /app/index.html  200
-/app/*      /app/index.html  200
-# Landing page (single page). Static files are always served first.
-/*          /index.html      200
