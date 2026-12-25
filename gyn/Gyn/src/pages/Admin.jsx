@@ -358,7 +358,7 @@ export default function Admin() {
           ))}
         </div>
 
-        <div className="section-title">All sections</div>
+        <div className="section-title">Admin's own gym (not connected to any owner)</div>
         <div className="more-grid">
           {SECTIONS.map((s) => {
             const Icon = s.icon
@@ -380,7 +380,7 @@ export default function Admin() {
         </div>
 
         <div className="auth__error auth__error--info mt-3">
-          Gym data is stored in each browser. Admin access opens every page and tool on this device.
+          These pages use the admin's own gym data. They do not change any gym owner's data.
         </div>
       </div>
     </div>
