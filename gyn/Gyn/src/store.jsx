@@ -7,6 +7,21 @@ import { supabase, authConfigured } from './lib/supabase'
 const STORAGE_PREFIX = 'gymledger_neo_v1'
 const StoreContext = createContext(null)
 
+// Turn Supabase error text into clear words for gym owners.
+function authError(message) {
+  const m = String(message || '').toLowerCase()
+  if (m.includes('invalid login credentials')) return 'Email or password is wrong.'
+  if (m.includes('email not confirmed')) return 'Confirm your email first. Check your inbox for the link.'
+  if (m.includes('user already registered') || m.includes('already been registered')) {
+    return 'An account with this email already exists. Sign in instead.'
+  }
+  if (m.includes('failed to fetch') || m.includes('network')) {
+    return 'Could not reach the login service. Check your connection and try again.'
+  }
+  if (m.includes('rate limit') || m.includes('too many')) return 'Too many tries. Wait a minute and try again.'
+  return message || 'Something went wrong. Try again.'
+}
+
 // Each account gets its own workspace in this browser. The demo gym and the
 // signed-out state keep their own copies too.
 function workspaceKey(auth) {
@@ -104,7 +119,7 @@ export function StoreProvider({ children }) {
     async (email, password, pickedRole = 'owner') => {
       if (!supabase) return { ok: false, message: 'The login service is not connected yet.' }
       const { data, error } = await supabase.auth.signInWithPassword({ email, password })
-      if (error) return { ok: false, message: error.message }
+      if (error) return { ok: false, message: authError(error.message) }
       openWorkspace(data.user, pickedRole)
       toast('Welcome back. Your gym is ready.')
       return { ok: true }
@@ -127,7 +142,7 @@ export function StoreProvider({ children }) {
           },
         },
       })
-      if (error) return { ok: false, message: error.message }
+      if (error) return { ok: false, message: authError(error.message) }
       if (!data.session) {
         return {
           ok: false,
@@ -146,7 +161,7 @@ export function StoreProvider({ children }) {
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
       redirectTo: `${window.location.origin}/app/login`,
     })
-    if (error) return { ok: false, message: error.message }
+    if (error) return { ok: false, message: authError(error.message) }
     return { ok: true }
   }, [])
 
@@ -155,7 +170,7 @@ export function StoreProvider({ children }) {
     async (password) => {
       if (!supabase) return { ok: false, message: 'The login service is not connected yet.' }
       const { data, error } = await supabase.auth.updateUser({ password })
-      if (error) return { ok: false, message: error.message }
+      if (error) return { ok: false, message: authError(error.message) }
       setRecovery(false)
       if (data?.user) openWorkspace(data.user, data.user.user_metadata?.role)
       return { ok: true }
