@@ -16,6 +16,7 @@ import {
   Settings2,
   ShieldCheck,
   Sparkles,
+  User,
   UserCog,
   UserPlus,
   Users,
@@ -27,6 +28,8 @@ import { money } from '../lib/utils'
 
 const SECTIONS = [
   { to: '/dashboard', title: 'Dashboard', sub: 'Gym at a glance', icon: LayoutDashboard },
+  { to: '/member', title: 'Member portal', sub: 'What members see', icon: User },
+  { to: '/trainer', title: 'Trainer portal', sub: 'What trainers see', icon: Dumbbell },
   { to: '/members', title: 'Members', sub: 'Directory, renewals, dues', icon: Users },
   { to: '/payments', title: 'Payments', sub: 'Receipts and collections', icon: ReceiptIndianRupee },
   { to: '/plans', title: 'Plans', sub: 'Pricing and durations', icon: Layers },

@@ -21,6 +21,8 @@ import Settings from './pages/Settings'
 import More from './pages/More'
 import Auth from './pages/Auth'
 import Admin from './pages/Admin'
+import MemberPortal from './pages/MemberPortal'
+import TrainerPortal from './pages/TrainerPortal'
 
 function ScrollToTop() {
   const { pathname } = useLocation()
@@ -30,16 +32,38 @@ function ScrollToTop() {
   return null
 }
 
+function LoadingScreen() {
+  return (
+    <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', color: 'var(--muted)' }}>
+      Loading…
+    </div>
+  )
+}
+
+function homeFor(role) {
+  if (role === 'member') return '/member'
+  if (role === 'trainer') return '/trainer'
+  return '/dashboard'
+}
+
 function RequireAuth() {
   const { auth, authReady } = useStore()
-  if (!authReady) {
-    return (
-      <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', color: 'var(--muted)' }}>
-        Loading…
-      </div>
-    )
+  if (!authReady) return <LoadingScreen />
+  if (!auth?.authed) return <Navigate to="/login" replace />
+  // Members and trainers get their own areas. Owners and admins use the full app.
+  if (auth.role === 'member' || auth.role === 'trainer') {
+    return <Navigate to={homeFor(auth.role)} replace />
   }
-  return auth?.authed ? <Layout /> : <Navigate to="/login" replace />
+  return <Layout />
+}
+
+function RequireRole({ role, children }) {
+  const { auth, authReady } = useStore()
+  if (!authReady) return <LoadingScreen />
+  if (!auth?.authed) return <Navigate to="/login" replace />
+  // Admin can open every area. Other roles stay in their own area.
+  if (auth.role === 'admin' || auth.role === role) return children
+  return <Navigate to={homeFor(auth.role)} replace />
 }
 
 function Router() {
@@ -53,6 +77,22 @@ function Router() {
         <Route path="/register" element={<Auth />} />
         {/* Private admin route. It is not linked from any public page. */}
         <Route path="/admin" element={<Admin />} />
+        <Route
+          path="/member"
+          element={
+            <RequireRole role="member">
+              <MemberPortal />
+            </RequireRole>
+          }
+        />
+        <Route
+          path="/trainer"
+          element={
+            <RequireRole role="trainer">
+              <TrainerPortal />
+            </RequireRole>
+          }
+        />
         <Route element={<RequireAuth />}>
           <Route path="/" element={<Navigate to="/dashboard" replace />} />
           <Route path="/dashboard" element={<Dashboard />} />

@@ -94,7 +94,12 @@ export function StoreProvider({ children }) {
   const openWorkspace = useCallback(
     (user, pickedRole) => {
       const meta = user.user_metadata || {}
+      // Admin is kept in app_metadata. Users cannot change that field themselves.
+      const isAdmin = user.app_metadata?.role === 'admin'
+      const role = isAdmin ? 'admin' : meta.role || pickedRole || 'owner'
       let ws = readWorkspace(`${STORAGE_PREFIX}:${user.id}`)
+      let linkedMember = null
+      let linkedStaff = null
       if (!ws) {
         ws = makeSeed()
         ws.gym = {
@@ -103,17 +108,43 @@ export function StoreProvider({ children }) {
           ownerName: meta.name || ws.gym.ownerName,
           email: user.email || ws.gym.email,
         }
+        // Link the new account to one demo record, so the member and trainer
+        // pages have something to show from the first sign in.
+        if (role === 'member' && ws.members[0]) {
+          const me = ws.members[0]
+          if (meta.name) me.name = meta.name
+          me.email = user.email || me.email
+          linkedMember = me.id
+        }
+        if (role === 'trainer') {
+          const idx = ws.staff.findIndex((s) => /trainer/i.test(s.role || ''))
+          if (idx >= 0) {
+            const oldName = ws.staff[idx].name
+            const newName = meta.name || oldName
+            ws.staff[idx] = { ...ws.staff[idx], name: newName, email: user.email || '' }
+            if (newName !== oldName) {
+              ws.ptPackages = ws.ptPackages.map((p) =>
+                p.trainer === oldName ? { ...p, trainer: newName } : p,
+              )
+              ws.ptSessions = (ws.ptSessions || []).map((p) =>
+                p.trainer === oldName ? { ...p, trainer: newName } : p,
+              )
+            }
+            linkedStaff = ws.staff[idx].id
+          }
+        }
       }
-      // Admin is kept in app_metadata. Users cannot change that field themselves.
-      const isAdmin = user.app_metadata?.role === 'admin'
       ws.auth = {
         authed: true,
         email: user.email || '',
-        role: isAdmin ? 'admin' : meta.role || pickedRole || 'owner',
+        role,
         userId: user.id,
         demo: false,
+        memberId: ws.auth?.memberId || linkedMember || null,
+        staffId: ws.auth?.staffId || linkedStaff || null,
       }
       commit(ws)
+      return role
     },
     [commit],
   )
@@ -124,9 +155,15 @@ export function StoreProvider({ children }) {
       if (!supabase) return { ok: false, message: 'The login service is not connected yet.' }
       const { data, error } = await supabase.auth.signInWithPassword({ email, password })
       if (error) return { ok: false, message: authError(error.message) }
-      openWorkspace(data.user, pickedRole)
-      toast('Welcome back. Your gym is ready.')
-      return { ok: true }
+      const role = openWorkspace(data.user, pickedRole)
+      toast(
+        role === 'member'
+          ? 'Welcome back. Your membership is ready.'
+          : role === 'trainer'
+            ? 'Welcome back. Your clients are ready.'
+            : 'Welcome back. Your gym is ready.',
+      )
+      return { ok: true, role }
     },
     [openWorkspace, toast],
   )
@@ -152,18 +189,19 @@ export function StoreProvider({ children }) {
     [openWorkspace, toast],
   )
 
-  // Real account creation. New sign-ups are always gym owners.
+  // Real account creation for gym owners, trainers and members.
   const signUp = useCallback(
     async (email, password, extra = {}) => {
       if (!supabase) return { ok: false, message: 'The login service is not connected yet.' }
+      const picked = extra.role === 'trainer' || extra.role === 'member' ? extra.role : 'owner'
       const { data, error } = await supabase.auth.signUp({
         email,
         password,
         options: {
           data: {
             name: extra.name || '',
-            gym_name: extra.gymName || '',
-            role: 'owner',
+            gym_name: picked === 'owner' ? extra.gymName || '' : '',
+            role: picked,
           },
         },
       })
@@ -175,8 +213,8 @@ export function StoreProvider({ children }) {
           message: 'Check your email to confirm your account, then sign in.',
         }
       }
-      openWorkspace(data.user, 'owner')
-      return { ok: true }
+      const role = openWorkspace(data.user, picked)
+      return { ok: true, role }
     },
     [openWorkspace],
   )

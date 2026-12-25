@@ -23,12 +23,25 @@ const LOGIN_TYPES = [
   { key: 'owner', label: 'Gym Owner Login', icon: Building2 },
 ]
 
+const SIGNUP_TYPES = [
+  { key: 'owner', label: 'Gym Owner', icon: Building2 },
+  { key: 'trainer', label: 'Trainer', icon: Dumbbell },
+  { key: 'member', label: 'Member', icon: User },
+]
+
+const homeFor = (role) => {
+  if (role === 'member') return '/member'
+  if (role === 'trainer') return '/trainer'
+  return '/dashboard'
+}
+
 export default function Auth() {
   const { login, signUp, resetPassword, updatePassword, recovery, loginDemo, authConfigured, gym, metrics, toast } = useStore()
   const location = useLocation()
   const navigate = useNavigate()
   const register = location.pathname === '/register'
   const [loginType, setLoginType] = useState('owner')
+  const [signupRole, setSignupRole] = useState('owner')
   const [name, setName] = useState('')
   const [gymName, setGymName] = useState('')
   const [email, setEmail] = useState('')
@@ -56,12 +69,24 @@ export default function Auth() {
     }
     setBusy(true)
     const result = register
-      ? await signUp(email.trim(), password, { name: name.trim(), gymName: gymName.trim() })
+      ? await signUp(email.trim(), password, {
+          name: name.trim(),
+          gymName: gymName.trim(),
+          role: signupRole,
+        })
       : await login(email.trim(), password, loginType)
     setBusy(false)
     if (result.ok) {
-      if (register) toast('Gym created — welcome to GymLedger Neo')
-      navigate('/dashboard')
+      if (register) {
+        toast(
+          result.role === 'member'
+            ? 'Member account ready — welcome to GymLedger Neo'
+            : result.role === 'trainer'
+              ? 'Trainer account ready — welcome to GymLedger Neo'
+              : 'Gym created — welcome to GymLedger Neo',
+        )
+      }
+      navigate(homeFor(result.role || (register ? signupRole : loginType)))
       return
     }
     if (result.needsConfirm) setNotice(result.message)
@@ -197,12 +222,42 @@ export default function Auth() {
             </>
           )}
           <div style={{ display: recovery ? 'none' : 'contents' }}>
-          <h2 className="auth__title">{register ? 'Start your gym' : 'Welcome back'}</h2>
+          <h2 className="auth__title">
+            {register
+              ? signupRole === 'owner'
+                ? 'Start your gym'
+                : signupRole === 'trainer'
+                  ? 'Join as a trainer'
+                  : 'Join as a member'
+              : 'Welcome back'}
+          </h2>
           <p className="auth__sub">
             {register
-              ? 'Create a workspace in seconds. The demo data is already inside.'
+              ? signupRole === 'owner'
+                ? 'Create a workspace in seconds. The demo data is already inside.'
+                : signupRole === 'trainer'
+                  ? 'Create your trainer account. Demo clients are already inside.'
+                  : 'Create your member account. A demo membership is already inside.'
               : `Sign in to ${gym.name}.`}
           </p>
+
+          {register && (
+            <div className="auth__roles" role="tablist" aria-label="Account type">
+              {SIGNUP_TYPES.map(({ key, label, icon: Icon }) => (
+                <button
+                  key={key}
+                  type="button"
+                  role="tab"
+                  aria-selected={signupRole === key}
+                  className={`auth__role${signupRole === key ? ' is-active' : ''}`}
+                  onClick={() => setSignupRole(key)}
+                >
+                  <Icon />
+                  <span>{label}</span>
+                </button>
+              ))}
+            </div>
+          )}
 
           {!register && (
             <div className="auth__roles" role="tablist" aria-label="Login type">
@@ -237,12 +292,14 @@ export default function Auth() {
                     <input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="Raihan" />
                   </div>
                 </Field>
-                <Field label="Gym name">
-                  <div className="input-icon">
-                    <Building2 />
-                    <input className="input" value={gymName} onChange={(e) => setGymName(e.target.value)} placeholder="Iron Forge Fitness" />
-                  </div>
-                </Field>
+                {signupRole === 'owner' && (
+                  <Field label="Gym name">
+                    <div className="input-icon">
+                      <Building2 />
+                      <input className="input" value={gymName} onChange={(e) => setGymName(e.target.value)} placeholder="Iron Forge Fitness" />
+                    </div>
+                  </Field>
+                )}
               </>
             )}
             <Field label="Email">
@@ -270,7 +327,15 @@ export default function Auth() {
             {error && <div className="auth__error" role="alert">{error}</div>}
             {notice && <div className="auth__error auth__error--info" role="status">{notice}</div>}
             <button className="btn btn--primary btn--lg btn--block" type="submit" disabled={busy}>
-              {busy ? (register ? 'Creating account…' : 'Signing in…') : register ? 'Create workspace' : 'Sign in'} <ArrowRight />
+              {busy
+                ? register
+                  ? 'Creating account…'
+                  : 'Signing in…'
+                : register
+                  ? signupRole === 'owner'
+                    ? 'Create workspace'
+                    : 'Create account'
+                  : 'Sign in'} <ArrowRight />
             </button>
           </form>
 
