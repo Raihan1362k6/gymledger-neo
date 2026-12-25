@@ -152,7 +152,7 @@ export default function Messages() {
               ))}
             </div>
             <div className="card__foot" style={{ justifyContent: 'flex-start', gap: 12 }}>
-              <Badge tone="gray">Sent from GymLedger's WhatsApp number</Badge>
+              <Badge tone="gray">Sent from Barbellio's WhatsApp number</Badge>
               <Badge tone="gray">Members can reply STOP</Badge>
             </div>
           </div>
@@ -164,7 +164,7 @@ export default function Messages() {
                   <span className="phone__avatar">IF</span>
                   <div>
                     <div className="phone__name">{gym.name}</div>
-                    <div className="phone__status">via GymLedger · WhatsApp Business</div>
+                    <div className="phone__status">via Barbellio · WhatsApp Business</div>
                   </div>
                 </div>
                 <div className="phone__body">
@@ -322,7 +322,7 @@ export default function Messages() {
             <div className="row-between">
               <div>
                 <div className="card__title">WhatsApp connection</div>
-                <div className="card__sub">Connected to GymLedger's Business number</div>
+                <div className="card__sub">Connected to Barbellio's Business number</div>
               </div>
               <Badge tone="green"><Wifi size={10} /> Live</Badge>
             </div>
@@ -334,7 +334,7 @@ export default function Messages() {
               <div className="detail-row"><span className="detail-row__label">Replies inbox</span><Badge tone="green">Active</Badge></div>
             </div>
             <div className="hint mt-2">
-              Messages go from GymLedger's verified number and always name your gym. Per-message charges are included in your plan.
+              Messages go from Barbellio's verified number and always name your gym. Per-message charges are included in your plan.
             </div>
           </div>
 

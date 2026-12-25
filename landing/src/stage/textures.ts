@@ -294,9 +294,9 @@ export function coverArt(faces: Faces) {
     context.textBaseline = "middle";
     context.font = `800 ${0.92 * u}px ${faces.display}`;
     context.letterSpacing = `${-0.05 * u}px`;
-    context.fillText("GL", cx - 0.02 * u, 3.3 * u + size / 2 + 0.05 * u);
+    context.fillText("B", cx - 0.02 * u, 3.3 * u + size / 2 + 0.05 * u);
     context.font = `600 ${0.98 * u}px ${faces.display}`;
-    context.fillText("GymLedger", cx, 6.55 * u);
+    context.fillText("Barbellio", cx, 6.55 * u);
     context.letterSpacing = "0px";
     context.lineWidth = 0.03 * u;
     line(context, cx - 1.5 * u, 7.45 * u, cx + 1.5 * u, 7.45 * u);
@@ -330,7 +330,7 @@ export function receiptArt(faces: Faces) {
   g.textBaseline = "middle";
   g.fillStyle = "#fbfdf9";
   g.font = `800 46px ${faces.display}`;
-  g.fillText("GL", W / 2, 117);
+  g.fillText("B", W / 2, 117);
 
   g.fillStyle = "#0b1f18";
   g.textBaseline = "alphabetic";

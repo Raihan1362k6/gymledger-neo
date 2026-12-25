@@ -143,7 +143,7 @@ const GUIDES = [
         steps: [
           'Open WhatsApp → Settings.',
           'Switch on the templates you want: expiry, receipts, dues, birthdays, PT packs and welcome messages.',
-          'Messages go from GymLedger’s verified number and always name your gym.',
+          'Messages go from Barbellio’s verified number and always name your gym.',
           'Member replies land in the Inbox. Reply there or mark them read.',
         ],
       },
@@ -224,7 +224,7 @@ export default function Guides() {
       <PageHead
         eyebrow="System"
         title="Guides & help"
-        sub="Short, step-by-step answers for every task in GymLedger"
+        sub="Short, step-by-step answers for every task in Barbellio"
         actions={
           <button className="btn btn--primary" onClick={() => store.toast('Help chat opened — a real person replies on WhatsApp', 'info')}>
             <MessageCircle /> Chat with support
@@ -333,7 +333,7 @@ export default function Guides() {
           </div>
 
           <div className="card card--pad">
-            <div className="card__title">GymLedger Neo</div>
+            <div className="card__title">Barbellio</div>
             <div className="tiny dim mt-1">Everything from the reference app, rebuilt with a neon-dark UI and a 3D cursor. Your gym data lives in your browser.</div>
             <div className="row mt-2" style={{ gap: 6 }}>
               <span className="badge badge--green">Local data</span>

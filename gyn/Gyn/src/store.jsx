@@ -1083,7 +1083,7 @@ export function StoreProvider({ children }) {
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
-    a.download = `gymledger-backup-${iso()}.json`
+    a.download = `barbellio-backup-${iso()}.json`
     a.click()
     setTimeout(() => URL.revokeObjectURL(url), 500)
     toast('Backup downloaded')
@@ -1098,7 +1098,7 @@ export function StoreProvider({ children }) {
         toast('Backup restored')
         return true
       } catch {
-        toast('That file does not look like a GymLedger backup', 'error')
+        toast('That file does not look like a Barbellio backup', 'error')
         return false
       }
     },

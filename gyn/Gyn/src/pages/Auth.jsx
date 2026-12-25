@@ -83,8 +83,8 @@ export default function Auth() {
       if (register) {
         toast(
           result.role === 'member'
-            ? 'Member account ready — welcome to GymLedger Neo'
-            : 'Trainer account ready — welcome to GymLedger Neo',
+            ? 'Member account ready — welcome to Barbellio'
+            : 'Trainer account ready — welcome to Barbellio',
         )
       }
       navigate(homeFor(result.role || (register ? signupRole : loginType)))
@@ -144,10 +144,10 @@ export default function Auth() {
           <span className="auth-orb auth-orb--3" />
         </div>
         <a href="/" className="brand" style={{ padding: 0 }}>
-          <span className="brand__mark">GL</span>
+          <span className="brand__mark">B</span>
           <span className="brand__text">
-            <span className="brand__name">GymLedger</span>
-            <div className="brand__tag">Neo edition</div>
+            <span className="brand__name">Barbellio</span>
+            <div className="brand__tag">Gym manager</div>
           </span>
         </a>
 
@@ -190,8 +190,8 @@ export default function Auth() {
       <div className="auth__panel">
         <div className="auth__card">
           <div className="auth__logo">
-            <span className="brand__mark" style={{ width: 34, height: 34, fontSize: 15 }}>GL</span>
-            <span style={{ fontFamily: 'var(--font-display)', fontWeight: 650, fontSize: 15 }}>GymLedger Neo</span>
+            <span className="brand__mark" style={{ width: 34, height: 34, fontSize: 15 }}>B</span>
+            <span style={{ fontFamily: 'var(--font-display)', fontWeight: 650, fontSize: 15 }}>Barbellio</span>
           </div>
           {recovery && (
             <>
@@ -234,7 +234,7 @@ export default function Auth() {
                 : signupRole === 'trainer'
                   ? 'Create your trainer account and start with your clients.'
                   : 'Create your member account and join your gym.'
-              : `Sign in to ${gym.name || 'GymLedger Neo'}.`}
+              : `Sign in to ${gym.name || 'Barbellio'}.`}
           </p>
 
           {register && (
@@ -349,7 +349,7 @@ export default function Auth() {
             <div style={{ marginTop: 8 }}>
               <a href="/">← Back to the home page</a>
             </div>
-            <div style={{ marginTop: 8 }}>GymLedger Neo · inspired by app.gymledger.in</div>
+            <div style={{ marginTop: 8 }}>Barbellio</div>
           </div>
           </div>
         </div>

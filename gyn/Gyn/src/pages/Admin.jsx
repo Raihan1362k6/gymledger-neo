@@ -136,8 +136,8 @@ export default function Admin() {
       <div className="admin-login">
         <div className="auth__card">
           <div className="auth__logo">
-            <span className="brand__mark" style={{ width: 34, height: 34, fontSize: 15 }}>GL</span>
-            <span style={{ fontFamily: 'var(--font-display)', fontWeight: 650, fontSize: 15 }}>GymLedger Neo</span>
+            <span className="brand__mark" style={{ width: 34, height: 34, fontSize: 15 }}>B</span>
+            <span style={{ fontFamily: 'var(--font-display)', fontWeight: 650, fontSize: 15 }}>Barbellio</span>
           </div>
           <h2 className="auth__title">Admin access</h2>
           <p className="auth__sub">Private sign-in for the site admin.</p>
@@ -193,7 +193,7 @@ export default function Admin() {
         <PageHead
           eyebrow="Admin"
           title="Admin panel"
-          sub="Full access to every part of GymLedger Neo."
+          sub="Full access to every part of Barbellio."
           actions={
             <div className="row wrap" style={{ gap: 8 }}>
               <span className="badge badge--green"><ShieldCheck size={11} /> {auth.email}</span>

@@ -141,7 +141,7 @@ export default function Devices() {
               <Smartphone size={18} style={{ color: 'var(--accent)' }} />
             </div>
             <div className="qr-frame" style={{ width: 120, height: 120, margin: '14px auto' }}>
-              <div className="qr-frame__inner" style={{ width: 86, height: 86, fontSize: 22 }}>GL</div>
+              <div className="qr-frame__inner" style={{ width: 86, height: 86, fontSize: 22 }}>B</div>
             </div>
             <div className="tiny dim center">Print this QR for the entrance. Members scan from their app.</div>
             <button className="btn btn--outline btn--block mt-2" onClick={() => store.toast('QR downloaded — print it for the door', 'info')}>

@@ -55,7 +55,7 @@ export default function More() {
       <div className="card ai-teaser mb-3">
         <div className="row-between wrap" style={{ gap: 18 }}>
           <div>
-            <span className="ai-teaser__badge"><Sparkles /> GymLedger Neo</span>
+            <span className="ai-teaser__badge"><Sparkles /> Barbellio</span>
             <div className="ai-teaser__title" style={{ fontSize: 21 }}>{gym.name}</div>
             <div className="ai-teaser__text">
               {gym.ownerName || 'Owner'} · {gym.plan} plan · {money(metrics.monthRevenue)} collected this month · data stored in your browser.

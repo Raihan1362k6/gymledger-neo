@@ -23,7 +23,7 @@ export function Closing() {
           </div>
         </div>
         <footer className="footer">
-          <span>GymLedger Neo</span>
+          <span>Barbellio</span>
           <a href="#film">Back to opening time</a>
         </footer>
       </div>

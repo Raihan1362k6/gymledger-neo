@@ -159,7 +159,7 @@ export default function Plans() {
             </span>
             <div className="ai-teaser__title">Annual plans keep members 2.4× longer</div>
             <div className="ai-teaser__text">
-              Nudge monthly members to a 12-month plan with 2 months free. GymLedger tracks the expiry and the receipts for you.
+              Nudge monthly members to a 12-month plan with 2 months free. Barbellio tracks the expiry and the receipts for you.
             </div>
             <button className="btn btn--outline btn--sm mt-2" onClick={() => navigate('/assistant?q=Which%20plan%20sells%20best%3F')}>
               Ask the assistant <ArrowUpRight />

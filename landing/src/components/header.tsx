@@ -28,9 +28,9 @@ export function Header() {
 
   return (
     <header className="header" data-solid={solid}>
-      <a className="brand" href="#film" aria-label="GymLedger Neo, back to top">
-        <span className="brand-mark">GL</span>
-        <span className="brand-name">GymLedger</span>
+      <a className="brand" href="#film" aria-label="Barbellio, back to top">
+        <span className="brand-mark">B</span>
+        <span className="brand-name">Barbellio</span>
       </a>
       <nav aria-label="Main">
         <a className="header-link header-anchor" href="#preview">

@@ -150,7 +150,7 @@ export function Preview() {
               <iframe
                 className="screen screen-live"
                 src={links.live}
-                title="GymLedger Neo sign-in page"
+                title="Barbellio sign-in page"
               />
             )}
           </div>

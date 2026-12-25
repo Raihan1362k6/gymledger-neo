@@ -283,7 +283,7 @@ export default function Assistant() {
           <div className="chat-panel__head">
             <span className="chat-msg__avatar"><Sparkles /></span>
             <div style={{ flex: 1 }}>
-              <div className="chat-panel__title">GymLedger Assistant</div>
+              <div className="chat-panel__title">Barbellio Assistant</div>
               <div className="chat-panel__sub"><span className="pulse-dot" /> reading {members.length} members · {metrics.collectionCount} payments this month</div>
             </div>
             <Badge tone="gray">Confirmation required</Badge>

@@ -99,7 +99,7 @@ export function ReceiptContent({ payment, member, gym, plan }) {
       <div className="receipt__foot">
         Thank you for training with us. This is a computer-generated receipt.
         <br />
-        {gym.name} · Made with GymLedger Neo
+        {gym.name} · Made with Barbellio
       </div>
     </div>
   )

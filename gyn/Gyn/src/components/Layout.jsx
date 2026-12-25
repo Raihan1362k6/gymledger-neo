@@ -120,11 +120,11 @@ function Sidebar({ open, onClose }) {
     <>
       {open && <div className="sidebar-backdrop" onClick={onClose} />}
       <aside className={cx('sidebar', open && 'open')}>
-        <Link to="/dashboard" className="brand" onClick={onClose} aria-label="GymLedger Neo home">
-          <span className="brand__mark">GL</span>
+        <Link to="/dashboard" className="brand" onClick={onClose} aria-label="Barbellio home">
+          <span className="brand__mark">B</span>
           <span className="brand__text">
-            <span className="brand__name">GymLedger</span>
-            <div className="brand__tag">Neo edition</div>
+            <span className="brand__name">Barbellio</span>
+            <div className="brand__tag">Gym manager</div>
           </span>
         </Link>
 
@@ -331,7 +331,7 @@ function Topbar({ onMenu }) {
           <Menu />
         </button>
         <div className="crumb">
-          <span>GymLedger</span>
+          <span>Barbellio</span>
           <ChevronRight />
           <b>{title}</b>
         </div>

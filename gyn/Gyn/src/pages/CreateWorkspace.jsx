@@ -75,10 +75,10 @@ export default function CreateWorkspace() {
           <span className="auth-orb auth-orb--3" />
         </div>
         <a href="/" className="brand" style={{ padding: 0 }}>
-          <span className="brand__mark">GL</span>
+          <span className="brand__mark">B</span>
           <span className="brand__text">
-            <span className="brand__name">GymLedger</span>
-            <div className="brand__tag">Neo edition</div>
+            <span className="brand__name">Barbellio</span>
+            <div className="brand__tag">Gym manager</div>
           </span>
         </a>
 
@@ -116,8 +116,8 @@ export default function CreateWorkspace() {
       <div className="auth__panel">
         <div className="auth__card">
           <div className="auth__logo">
-            <span className="brand__mark" style={{ width: 34, height: 34, fontSize: 15 }}>GL</span>
-            <span style={{ fontFamily: 'var(--font-display)', fontWeight: 650, fontSize: 15 }}>GymLedger Neo</span>
+            <span className="brand__mark" style={{ width: 34, height: 34, fontSize: 15 }}>B</span>
+            <span style={{ fontFamily: 'var(--font-display)', fontWeight: 650, fontSize: 15 }}>Barbellio</span>
           </div>
 
           {sent ? (

@@ -118,7 +118,7 @@ export default function Attendance() {
           </div>
           <div className="live-date">{now.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</div>
           <div className="qr-frame">
-            <div className="qr-frame__inner">GL</div>
+            <div className="qr-frame__inner">B</div>
           </div>
           <div className="qr-frame__caption">Members scan this at the door · gym QR</div>
           <button className="btn btn--primary btn--block" onClick={() => setScanOpen(true)}>

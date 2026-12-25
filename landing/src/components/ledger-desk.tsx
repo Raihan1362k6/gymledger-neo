@@ -186,7 +186,7 @@ export function LedgerDesk() {
                 className="receipt"
                 data-fresh={status === "saved"}
               >
-                <span className="receipt-mark">GL</span>
+                <span className="receipt-mark">B</span>
                 <strong>{GYM_NAME}</strong>
                 <b>{formatReceipt(latest.receiptNo)}</b>
                 <dl>

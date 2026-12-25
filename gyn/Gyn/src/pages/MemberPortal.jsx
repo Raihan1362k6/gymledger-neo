@@ -103,7 +103,7 @@ export default function MemberPortal() {
     <div className="portal">
       <header className="portal__top">
         <span className="portal__brand">
-          <span className="portal__brand-mark">GL</span>
+          <span className="portal__brand-mark">B</span>
           <span>{gym.name}</span>
         </span>
         <span className="row" style={{ gap: 8 }}>
