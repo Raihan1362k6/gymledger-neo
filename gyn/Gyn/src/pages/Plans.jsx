@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { gymApi } from '../lib/api'
 import { ArrowUpRight, Layers, Pencil, Plus, Sparkles, Trash2, Users, Wallet, Zap } from 'lucide-react'
 import { useStore } from '../store'
 import { Badge, Empty, Field, Modal, PageHead, Tilt } from '../components/ui'
@@ -11,7 +12,36 @@ const COLORS = ['#3dffa2', '#4fa8ff', '#c39bff', '#ffc95c', '#ff7182', '#22d3ee'
 export default function Plans() {
   const store = useStore()
   const { plans, members, savePlan, deletePlan, payments } = store
+  const isOwner = store.auth?.app_metadata?.role === 'owner' && store.auth?.app_metadata?.workspace_approved === true
+  const syncingRef = useRef(false)
+  const loadedRef = useRef(false)
   const navigate = useNavigate()
+  useEffect(() => {
+    if (!isOwner) return
+    let alive = true
+    ;(async () => {
+      try {
+        const r = await gymApi('plans')
+        if (!alive) return
+        if (Array.isArray(r.plans) && r.plans.length) {
+          syncingRef.current = true
+          store.setPlans(r.plans.map((p) => ({ id: p.id, name: p.name, months: Number(p.months) || 1, price: Number(p.price) || 0, note: p.note || '', color: p.color || '#3dffa2', active: p.active !== false })))
+          syncingRef.current = false
+        }
+        loadedRef.current = true
+      } catch {
+        loadedRef.current = true
+      }
+    })()
+    return () => { alive = false }
+  }, [isOwner])
+  useEffect(() => {
+    if (!isOwner || !loadedRef.current || syncingRef.current) return
+    const t = setTimeout(() => {
+      gymApi('plans', { method: 'POST', body: { plans } }).catch(() => {})
+    }, 500)
+    return () => clearTimeout(t)
+  }, [plans, isOwner])
   const [editing, setEditing] = useState(null)
   const [confirmDelete, setConfirmDelete] = useState(null)
 

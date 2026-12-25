@@ -588,6 +588,13 @@ export function StoreProvider({ children }) {
     [commit, toast],
   )
 
+  const setPlans = useCallback(
+    (plans) => {
+      commit({ ...stateRef.current, plans })
+    },
+    [commit],
+  )
+
   // ---------- expenses ----------
   const addExpense = useCallback(
     (data) => {
@@ -1169,6 +1176,7 @@ export function StoreProvider({ children }) {
     deletePayment,
     savePlan,
     deletePlan,
+    setPlans,
     addExpense,
     deleteExpense,
     checkIn,

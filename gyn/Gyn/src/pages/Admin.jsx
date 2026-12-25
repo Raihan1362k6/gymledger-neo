@@ -24,7 +24,8 @@ import {
   Wallet,
 } from 'lucide-react'
 import { useStore } from '../store'
-import { Field, PageHead } from '../components/ui'
+import { gymApi } from '../lib/api'
+import { Badge, Field, PageHead } from '../components/ui'
 import { fmtDate, money } from '../lib/utils'
 
 const ROLE_VIEWS = [
@@ -61,6 +62,7 @@ export default function Admin() {
     logout,
     listWorkspaceRequests,
     approveWorkspace,
+    toast,
   } = useStore()
   const navigate = useNavigate()
   const [email, setEmail] = useState('')
@@ -71,7 +73,22 @@ export default function Admin() {
   const [reqLoading, setReqLoading] = useState(false)
   const [reqError, setReqError] = useState('')
   const [approving, setApproving] = useState('')
+  const [platform, setPlatform] = useState(null)
+  const [ownerPayments, setOwnerPayments] = useState([])
+  const [savingPlatform, setSavingPlatform] = useState(false)
   const isAdmin = auth?.role === 'admin'
+
+  const loadBilling = useCallback(async () => {
+    try {
+      const [p, wp] = await Promise.all([gymApi('platform'), gymApi('workspace-payments')])
+      setPlatform(p.settings)
+      setOwnerPayments(wp.payments || [])
+    } catch {}
+  }, [])
+
+  useEffect(() => {
+    if (isAdmin) loadBilling()
+  }, [isAdmin, loadBilling])
 
   const loadRequests = useCallback(async () => {
     setReqLoading(true)
@@ -270,6 +287,61 @@ export default function Admin() {
               ))}
             </div>
           )}
+        </div>
+
+        <div className="section-title">Workspace billing (owners pay you)</div>
+        <div className="card card--pad mb-3">
+          <div className="card__title">Price owners pay for their gym workspace</div>
+          <div className="card__sub">Owners see this price and pay you via QR or UPI. Separate from membership plans (those are set by each owner).</div>
+          <div className="form-grid" style={{ marginTop: 10 }}>
+            <Field label="Price (INR)"><input className="input" type="number" value={platform?.owner_price ?? ''} onChange={(e) => setPlatform({ ...platform, owner_price: Number(e.target.value) })} /></Field>
+            <Field label="Period"><select className="input" value={platform?.owner_price_period || 'year'} onChange={(e) => setPlatform({ ...platform, owner_price_period: e.target.value })}><option value="month">Per month</option><option value="year">Per year</option></select></Field>
+            <Field label="Admin UPI ID"><input className="input" value={platform?.admin_upi || ''} onChange={(e) => setPlatform({ ...platform, admin_upi: e.target.value })} placeholder="name@bank" /></Field>
+            <Field label="Admin QR image URL"><input className="input" value={platform?.admin_qr || ''} onChange={(e) => setPlatform({ ...platform, admin_qr: e.target.value })} placeholder="https://..." /></Field>
+          </div>
+          {platform?.admin_qr && <img src={platform.admin_qr} alt="Admin QR" style={{ maxWidth: 160, marginTop: 8 }} />}
+          <div className="row mt-2">
+            <button className="btn btn--primary" disabled={savingPlatform} onClick={async () => {
+              setSavingPlatform(true)
+              try {
+                const r = await gymApi('platform', { method: 'POST', body: { owner_price: platform.owner_price, owner_price_period: platform.owner_price_period, admin_upi: platform.admin_upi, admin_qr: platform.admin_qr } })
+                setPlatform(r.settings)
+                toast('Platform billing saved')
+              } catch (e) { toast(e.message, 'error') }
+              finally { setSavingPlatform(false) }
+            }}>Save</button>
+          </div>
+        </div>
+
+        <div className="card card--pad mb-3">
+          <div className="row-between wrap" style={{ gap: 10, marginBottom: 10 }}>
+            <div>
+              <div className="card__title">Owner payments to verify</div>
+              <div className="card__sub">Owners pay you for their workspace. Check the transaction ID, then approve.</div>
+            </div>
+            <button className="btn btn--ghost" type="button" onClick={loadBilling}><RefreshCw /> Refresh</button>
+          </div>
+          {ownerPayments.filter((p) => p.status === 'pending').length === 0 && <div className="tiny dim">No pending owner payments.</div>}
+          {ownerPayments.filter((p) => p.status === 'pending').map((p) => (
+            <div className="req-item" key={p.id}>
+              <div className="req-item__main">
+                <b>{money(p.amount)}</b>
+                <span>Txn: {p.txn_id} · workspace {String(p.workspace_id).slice(0, 8)}</span>
+                <small>{p.created_at?.slice(0, 10)}</small>
+              </div>
+              <div className="row" style={{ gap: 6 }}>
+                <button className="btn btn--primary btn--sm" onClick={async () => { try { await gymApi('workspace-payment-approve', { method: 'POST', body: { id: p.id } }); toast('Payment approved'); await loadBilling() } catch (e) { toast(e.message, 'error') } }}>Approve</button>
+                <button className="btn btn--ghost btn--sm" onClick={async () => { try { await gymApi('workspace-payment-reject', { method: 'POST', body: { id: p.id } }); toast('Payment rejected', 'info'); await loadBilling() } catch (e) { toast(e.message, 'error') } }}>Reject</button>
+              </div>
+            </div>
+          ))}
+          <div className="settings-section__title mt-3" style={{ fontSize: 13 }}>All owner payments</div>
+          {ownerPayments.map((p) => (
+            <div className="settings-row" key={p.id}>
+              <div className="settings-row__title mono" style={{ fontSize: 11 }}>{p.txn_id}</div>
+              <Badge tone={p.status === 'approved' ? 'green' : p.status === 'rejected' ? 'red' : 'amber'}>{p.status}</Badge>
+            </div>
+          ))}
         </div>
 
         <div className="section-title">Role views</div>

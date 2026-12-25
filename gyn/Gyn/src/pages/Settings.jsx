@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import {
   BadgeCheck,
@@ -6,6 +6,7 @@ import {
   Database,
   Download,
   Palette,
+  QrCode,
   Save,
   ShieldCheck,
   Upload,
@@ -14,6 +15,7 @@ import {
   Zap,
 } from 'lucide-react'
 import { useStore } from '../store'
+import { gymApi } from '../lib/api'
 import { Badge, Field, PageHead } from '../components/ui'
 import { cx, daysLeft, fmtDate, fmtShortDate, money } from '../lib/utils'
 
@@ -29,6 +31,7 @@ const NAV = [
   { id: 'appearance', label: 'Appearance', icon: Palette },
   { id: 'whatsapp', label: 'WhatsApp', icon: Wallet },
   { id: 'billing', label: 'Billing & plan', icon: CreditCard },
+  { id: 'payments', label: 'Payments & QR', icon: QrCode },
   { id: 'data', label: 'Data & backup', icon: Database },
 ]
 
@@ -54,6 +57,39 @@ export default function Settings() {
   }
 
   const planDays = Math.max(0, daysLeft(gym.planEnds))
+  const isOwner = store.auth?.app_metadata?.role === 'owner' && store.auth?.app_metadata?.workspace_approved === true
+  const [ownerUpi, setOwnerUpi] = useState('')
+  const [ownerQr, setOwnerQr] = useState('')
+  const [workspace, setWorkspace] = useState(null)
+  const [platform, setPlatform] = useState(null)
+  const [memberPayments, setMemberPayments] = useState([])
+  const [workspacePayments, setWorkspacePayments] = useState([])
+  const [payTxn, setPayTxn] = useState('')
+  const [payAmount, setPayAmount] = useState('')
+  const [savingPay, setSavingPay] = useState(false)
+  useEffect(() => {
+    if (tab !== 'payments') return
+    let alive = true
+    ;(async () => {
+      try {
+        const [w, p, mp, wp] = await Promise.all([
+          gymApi('workspace'),
+          gymApi('platform'),
+          gymApi('member-payments'),
+          gymApi('workspace-payments'),
+        ])
+        if (!alive) return
+        setWorkspace(w.workspace)
+        setOwnerUpi(w.workspace?.owner_upi || '')
+        setOwnerQr(w.workspace?.owner_qr || '')
+        setPlatform(p.settings)
+        setPayAmount(String(p.settings?.owner_price || ''))
+        setMemberPayments(mp.payments || [])
+        setWorkspacePayments(wp.payments || [])
+      } catch {}
+    })()
+    return () => { alive = false }
+  }, [tab])
 
   const handleFile = (e) => {
     const file = e.target.files?.[0]
@@ -306,6 +342,112 @@ export default function Settings() {
                   <button className="btn btn--ghost btn--sm" onClick={() => store.toast('Payment method is mocked', 'info')}>Update</button>
                 </div>
               </div>
+            </>
+          )}
+
+          {tab === 'payments' && (
+            <>
+              {isOwner && (
+                <>
+                  <div className="card card--pad settings-section">
+                    <div className="settings-section__title">Your payment details (for members)</div>
+                    <div className="settings-section__sub">Members use this to pay you. Save your UPI ID or a QR image link.</div>
+                    <Field label="UPI ID"><input className="input" value={ownerUpi} onChange={(e) => setOwnerUpi(e.target.value)} placeholder="name@bank" /></Field>
+                    <Field label="QR image URL"><input className="input" value={ownerQr} onChange={(e) => setOwnerQr(e.target.value)} placeholder="https://..." /></Field>
+                    {ownerQr && <img src={ownerQr} alt="QR" style={{ maxWidth: 160, marginTop: 8 }} />}
+                    <div className="row mt-2">
+                      <button className="btn btn--primary" onClick={async () => { try { const r = await gymApi('workspace', { method: 'POST', body: { owner_upi: ownerUpi, owner_qr: ownerQr } }); setWorkspace(r.workspace); store.toast('Payment details saved') } catch (e) { store.toast(e.message, 'error') } }}>Save</button>
+                    </div>
+                    <div className="tiny dim mt-2">Gym code for members: <b>{workspace?.join_code}</b></div>
+                  </div>
+
+                  <div className="card card--pad settings-section">
+                    <div className="settings-section__title">Workspace billing (pay the admin)</div>
+                    <div className="settings-section__sub">Price set by the admin: {money(platform?.owner_price || 0)} / {platform?.owner_price_period || 'year'}. Paid until: {workspace?.paid_until || 'not paid'}.</div>
+                    {platform?.admin_qr && <img src={platform.admin_qr} alt="Admin QR" style={{ maxWidth: 160 }} />}
+                    {platform?.admin_upi && <div className="tiny">Admin UPI: {platform.admin_upi}</div>}
+                    <Field label="Transaction ID"><input className="input" value={payTxn} onChange={(e) => setPayTxn(e.target.value)} placeholder="UPI transaction ID" /></Field>
+                    <Field label="Amount (INR)"><input className="input" type="number" value={payAmount} onChange={(e) => setPayAmount(e.target.value)} /></Field>
+                    <button className="btn btn--primary" disabled={savingPay} onClick={async () => {
+                      setSavingPay(true)
+                      try {
+                        await gymApi('workspace-payment', { method: 'POST', body: { txn_id: payTxn, amount: Number(payAmount) } })
+                        setPayTxn('')
+                        store.toast('Payment submitted. Waiting for admin approval.')
+                        const wp = await gymApi('workspace-payments'); setWorkspacePayments(wp.payments || [])
+                      } catch (e) { store.toast(e.message, 'error') }
+                      finally { setSavingPay(false) }
+                    }}>Submit payment</button>
+                    <div className="settings-section__title mt-3" style={{ fontSize: 13 }}>Your workspace payments</div>
+                    {workspacePayments.length === 0 ? <div className="tiny dim">No payments yet.</div> : workspacePayments.map((p) => (
+                      <div className="settings-row" key={p.id}>
+                        <div><div className="settings-row__title mono" style={{ fontSize: 11 }}>{p.txn_id}</div><div className="settings-row__sub">{p.created_at?.slice(0, 10)} · {money(p.amount)}</div></div>
+                        <Badge tone={p.status === 'approved' ? 'green' : p.status === 'rejected' ? 'red' : 'amber'}>{p.status}</Badge>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="card card--pad settings-section">
+                    <div className="settings-section__title">Member payments to verify</div>
+                    <div className="settings-section__sub">Members pay you. Check the transaction ID, then approve.</div>
+                    {memberPayments.filter((p) => p.status === 'pending').length === 0 && <div className="tiny dim">No pending member payments.</div>}
+                    {memberPayments.filter((p) => p.status === 'pending').map((p) => (
+                      <div className="settings-row" key={p.id}>
+                        <div>
+                          <div className="settings-row__title">{money(p.amount)}</div>
+                          <div className="settings-row__sub">Txn: {p.txn_id} · {p.created_at?.slice(0, 10)}</div>
+                        </div>
+                        <div className="row" style={{ gap: 6 }}>
+                          <button className="btn btn--primary btn--sm" onClick={async () => { try { await gymApi('member-payment-approve', { method: 'POST', body: { id: p.id } }); store.toast('Payment approved'); const mp = await gymApi('member-payments'); setMemberPayments(mp.payments || []) } catch (e) { store.toast(e.message, 'error') } }}>Approve</button>
+                          <button className="btn btn--ghost btn--sm" onClick={async () => { try { await gymApi('member-payment-reject', { method: 'POST', body: { id: p.id } }); store.toast('Payment rejected', 'info'); const mp = await gymApi('member-payments'); setMemberPayments(mp.payments || []) } catch (e) { store.toast(e.message, 'error') } }}>Reject</button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              )}
+
+              {store.auth?.app_metadata?.role === 'admin' && (
+                <>
+                  <div className="card card--pad settings-section">
+                    <div className="settings-section__title">Workspace billing price (owners pay you)</div>
+                    <div className="settings-section__sub">Set the price owners pay for their gym workspace. Owners see this and pay via QR.</div>
+                    <Field label="Price (INR)"><input className="input" type="number" value={platform?.owner_price ?? ''} onChange={(e) => setPlatform({ ...platform, owner_price: Number(e.target.value) })} /></Field>
+                    <Field label="Period"><select className="input" value={platform?.owner_price_period || 'year'} onChange={(e) => setPlatform({ ...platform, owner_price_period: e.target.value })}><option value="month">Per month</option><option value="year">Per year</option></select></Field>
+                    <Field label="Admin UPI ID"><input className="input" value={platform?.admin_upi || ''} onChange={(e) => setPlatform({ ...platform, admin_upi: e.target.value })} placeholder="name@bank" /></Field>
+                    <Field label="Admin QR image URL"><input className="input" value={platform?.admin_qr || ''} onChange={(e) => setPlatform({ ...platform, admin_qr: e.target.value })} placeholder="https://..." /></Field>
+                    {platform?.admin_qr && <img src={platform.admin_qr} alt="Admin QR" style={{ maxWidth: 160, marginTop: 8 }} />}
+                    <div className="row mt-2">
+                      <button className="btn btn--primary" onClick={async () => { try { const r = await gymApi('platform', { method: 'POST', body: { owner_price: platform.owner_price, owner_price_period: platform.owner_price_period, admin_upi: platform.admin_upi, admin_qr: platform.admin_qr } }); setPlatform(r.settings); store.toast('Platform billing saved') } catch (e) { store.toast(e.message, 'error') } }}>Save</button>
+                    </div>
+                  </div>
+
+                  <div className="card card--pad settings-section">
+                    <div className="settings-section__title">Owner payments to verify</div>
+                    <div className="settings-section__sub">Owners pay you for their workspace. Check the transaction ID, then approve.</div>
+                    {workspacePayments.filter((p) => p.status === 'pending').length === 0 && <div className="tiny dim">No pending owner payments.</div>}
+                    {workspacePayments.filter((p) => p.status === 'pending').map((p) => (
+                      <div className="settings-row" key={p.id}>
+                        <div>
+                          <div className="settings-row__title">{money(p.amount)}</div>
+                          <div className="settings-row__sub">Txn: {p.txn_id} · {p.created_at?.slice(0, 10)} · workspace {String(p.workspace_id).slice(0, 8)}</div>
+                        </div>
+                        <div className="row" style={{ gap: 6 }}>
+                          <button className="btn btn--primary btn--sm" onClick={async () => { try { await gymApi('workspace-payment-approve', { method: 'POST', body: { id: p.id } }); store.toast('Payment approved'); const wp = await gymApi('workspace-payments'); setWorkspacePayments(wp.payments || []) } catch (e) { store.toast(e.message, 'error') } }}>Approve</button>
+                          <button className="btn btn--ghost btn--sm" onClick={async () => { try { await gymApi('workspace-payment-reject', { method: 'POST', body: { id: p.id } }); store.toast('Payment rejected', 'info'); const wp = await gymApi('workspace-payments'); setWorkspacePayments(wp.payments || []) } catch (e) { store.toast(e.message, 'error') } }}>Reject</button>
+                        </div>
+                      </div>
+                    ))}
+                    <div className="settings-section__title mt-3" style={{ fontSize: 13 }}>All owner payments</div>
+                    {workspacePayments.map((p) => (
+                      <div className="settings-row" key={p.id}>
+                        <div className="settings-row__title mono" style={{ fontSize: 11 }}>{p.txn_id}</div>
+                        <Badge tone={p.status === 'approved' ? 'green' : p.status === 'rejected' ? 'red' : 'amber'}>{p.status}</Badge>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              )}
             </>
           )}
 

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   CheckCircle2,
@@ -15,7 +15,8 @@ import {
   Wallet,
 } from 'lucide-react'
 import { useStore } from '../store'
-import { Avatar, Badge, MemberStatus, Progress } from '../components/ui'
+import { Avatar, Badge, Field, MemberStatus, Modal, Progress } from '../components/ui'
+import { gymApi } from '../lib/api'
 import { ReceiptModal } from '../components/Receipt'
 import { daysLeft, fmtDate, fmtDateTime, fmtShortDate, greeting, iso, money } from '../lib/utils'
 
@@ -31,8 +32,8 @@ export default function MemberPortal() {
     auth,
     gym,
     members,
-    plans,
-    payments,
+    plans: storePlans,
+    payments: storePayments,
     ptPackages,
     ptSessions,
     memberAttendance,
@@ -43,21 +44,93 @@ export default function MemberPortal() {
   } = useStore()
   const [tab, setTab] = useState('home')
   const [receipt, setReceipt] = useState(null)
+  const [cloudWorkspace, setCloudWorkspace] = useState(null)
+  const [cloudPlans, setCloudPlans] = useState([])
+  const [cloudMember, setCloudMember] = useState(null)
+  const [cloudPayments, setCloudPayments] = useState([])
+  const [joinCodeInput, setJoinCodeInput] = useState('')
+  const [joining, setJoining] = useState(false)
+  const [payOpen, setPayOpen] = useState(false)
+  const [payPlanId, setPayPlanId] = useState(null)
+  const [payTxn, setPayTxn] = useState('')
+  const [payAmount, setPayAmount] = useState('')
+  const [paying, setPaying] = useState(false)
   const navigate = useNavigate()
 
+  const loadCloud = async () => {
+    try {
+      const w = await gymApi('workspace')
+      if (w.workspace) {
+        setCloudWorkspace(w.workspace)
+        setCloudMember(w.member)
+        const p = await gymApi('plans')
+        setCloudPlans(p.plans || [])
+        const mp = await gymApi('member-payments')
+        setCloudPayments(mp.payments || [])
+      }
+    } catch {}
+  }
+  useEffect(() => { loadCloud() }, [])
+
+  const plans = cloudPlans.length ? cloudPlans : storePlans
+  const payments = cloudPayments.length ? cloudPayments : storePayments
   const me = useMemo(() => {
+    if (cloudMember) {
+      return {
+        id: cloudMember.id,
+        name: cloudMember.name || auth?.email || 'Member',
+        email: cloudMember.email || auth?.email,
+        planId: cloudMember.plan_id,
+        expiry: cloudMember.expiry,
+        dues: cloudMember.dues,
+        status: cloudMember.status || 'active',
+        joinDate: (cloudMember.created_at || '').slice(0, 10),
+        phone: cloudMember.phone,
+      }
+    }
     const email = (auth?.email || '').toLowerCase()
     return (
       members.find((m) => m.id === auth?.memberId) ||
       members.find((m) => m.email && m.email.toLowerCase() === email) ||
       members[0]
     )
-  }, [members, auth])
+  }, [members, auth, cloudMember])
 
+  if (!me && !cloudWorkspace) {
+    return (
+      <div className="portal">
+        <header className="portal__top">
+          <span className="portal__brand"><span className="portal__brand-mark">B</span><span>{gym.name || 'Barbellio'}</span></span>
+          <button className="icon-btn" onClick={logout} title="Log out" aria-label="Log out"><LogOut /></button>
+        </header>
+        <main className="portal__wrap">
+          <div className="portal__hero">
+            <div className="portal__hello">Join your gym.</div>
+            <div className="portal__sub">Enter the gym code your owner gave you.</div>
+          </div>
+          <div className="card card--pad">
+            <Field label="Gym code">
+              <input className="input" value={joinCodeInput} onChange={(e) => setJoinCodeInput(e.target.value.toUpperCase())} placeholder="ABC123" />
+            </Field>
+            <button className="btn btn--primary btn--block mt-2" disabled={joining} onClick={async () => {
+              setJoining(true)
+              try {
+                const r = await gymApi('join', { method: 'POST', body: { join_code: joinCodeInput } })
+                setCloudWorkspace(r.workspace); setCloudMember(r.member)
+                await loadCloud()
+                toast('Joined gym')
+              } catch (e) { toast(e.message, 'error') }
+              finally { setJoining(false) }
+            }}>{joining ? 'Joining…' : 'Join gym'}</button>
+          </div>
+        </main>
+      </div>
+    )
+  }
   if (!me) return null
 
   const plan = plans.find((p) => p.id === me.planId) || plans[0]
-  const myPayments = payments.filter((p) => p.memberId === me.id)
+  const myPayments = payments.filter((p) => p.memberId === me.id || p.member_id === me.id || p.user_id === auth?.id)
   const myPacks = ptPackages.filter((p) => p.memberId === me.id)
   const packIds = new Set(myPacks.map((p) => p.id))
   const mySessions = (ptSessions || []).filter((s) => packIds.has(s.packageId))
@@ -168,7 +241,16 @@ export default function MemberPortal() {
                 <div className="portal__sub">
                   {owes ? 'Clear your dues to keep your plan active.' : 'You have no pending dues.'}
                 </div>
-                <button className="btn btn--primary btn--block mt-2" onClick={pay} disabled={me.status === 'frozen'}>
+                <button className="btn btn--primary btn--block mt-2" disabled={me.status === 'frozen'} onClick={() => {
+                  if (cloudWorkspace) {
+                    setPayPlanId(me.planId || plans[0]?.id)
+                    setPayAmount(String(owes ? me.dues : (plan?.price || '')))
+                    setPayTxn('')
+                    setPayOpen(true)
+                  } else {
+                    pay()
+                  }
+                }}>
                   <CreditCard /> {owes ? `Pay ${money(me.dues)}` : `Renew for ${money(plan?.price)}`}
                 </button>
               </div>
@@ -344,6 +426,25 @@ export default function MemberPortal() {
           </>
         )}
       </main>
+      <Modal open={payOpen} onClose={() => setPayOpen(false)} title="Pay your gym" sub="Pay via UPI, then enter the transaction ID.">
+        {cloudWorkspace?.owner_qr && <img src={cloudWorkspace.owner_qr} alt="QR" style={{ maxWidth: 160, display: 'block', marginBottom: 8 }} />}
+        {cloudWorkspace?.owner_upi && <div className="tiny" style={{ marginBottom: 8 }}>UPI: {cloudWorkspace.owner_upi}</div>}
+        <Field label="Amount (INR)"><input className="input" type="number" value={payAmount} onChange={(e) => setPayAmount(e.target.value)} /></Field>
+        <Field label="Transaction ID"><input className="input" value={payTxn} onChange={(e) => setPayTxn(e.target.value)} placeholder="UPI transaction ID" /></Field>
+        <div className="row mt-2" style={{ justifyContent: 'flex-end', gap: 8 }}>
+          <button className="btn btn--ghost" onClick={() => setPayOpen(false)}>Cancel</button>
+          <button className="btn btn--primary" disabled={paying} onClick={async () => {
+            setPaying(true)
+            try {
+              await gymApi('member-payment', { method: 'POST', body: { plan_id: payPlanId, amount: Number(payAmount), txn_id: payTxn } })
+              toast('Payment submitted. Waiting for owner to verify.')
+              setPayOpen(false)
+              const mp = await gymApi('member-payments'); setCloudPayments(mp.payments || [])
+            } catch (e) { toast(e.message, 'error') }
+            finally { setPaying(false) }
+          }}>Submit</button>
+        </div>
+      </Modal>
     </div>
   )
 }
