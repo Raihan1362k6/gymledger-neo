@@ -20,6 +20,7 @@ import Guides from './pages/Guides'
 import Settings from './pages/Settings'
 import More from './pages/More'
 import Auth from './pages/Auth'
+import Admin from './pages/Admin'
 
 function ScrollToTop() {
   const { pathname } = useLocation()
@@ -30,7 +31,14 @@ function ScrollToTop() {
 }
 
 function RequireAuth() {
-  const { auth } = useStore()
+  const { auth, authReady } = useStore()
+  if (!authReady) {
+    return (
+      <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', color: 'var(--muted)' }}>
+        Loading…
+      </div>
+    )
+  }
   return auth?.authed ? <Layout /> : <Navigate to="/login" replace />
 }
 
@@ -43,6 +51,8 @@ function Router() {
             session is still saved in the browser. */}
         <Route path="/login" element={<Auth />} />
         <Route path="/register" element={<Auth />} />
+        {/* Private admin route. It is not linked from any public page. */}
+        <Route path="/admin" element={<Admin />} />
         <Route element={<RequireAuth />}>
           <Route path="/" element={<Navigate to="/dashboard" replace />} />
           <Route path="/dashboard" element={<Dashboard />} />

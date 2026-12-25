@@ -20,6 +20,7 @@ import {
   QrCode,
   ReceiptIndianRupee,
   Search,
+  ShieldCheck,
   Settings2,
   Sparkles,
   UserCog,
@@ -70,6 +71,15 @@ const NAV = [
   },
 ]
 
+function navFor(role) {
+  if (role !== 'admin') return NAV
+  return NAV.map((group, i) =>
+    i === NAV.length - 1
+      ? { ...group, items: [...group.items, { to: '/admin', label: 'Admin panel', icon: ShieldCheck, key: 'admin' }] }
+      : group,
+  )
+}
+
 const TITLES = {
   dashboard: ['Dashboard', 'Your gym at a glance'],
   assistant: ['AI Assistant', 'Ask your gym anything'],
@@ -86,6 +96,13 @@ const TITLES = {
   guides: ['Guides', 'Step-by-step help'],
   settings: ['Settings', 'Gym profile and preferences'],
   more: ['More', 'Everything else in one place'],
+  admin: ['Admin panel', 'Full access control'],
+}
+
+const ROLE_LABELS = { admin: 'Admin', owner: 'Owner', trainer: 'Trainer', member: 'Member' }
+
+function roleLabel(role) {
+  return ROLE_LABELS[role] || 'Owner'
 }
 
 function getKey(pathname) {
@@ -94,7 +111,7 @@ function getKey(pathname) {
 }
 
 function Sidebar({ open, onClose }) {
-  const { gym, metrics, inbox, logout } = useStore()
+  const { gym, metrics, inbox, logout, auth } = useStore()
   const navigate = useNavigate()
   const planDays = Math.max(0, daysLeft(gym.planEnds))
   const unread = inbox.filter((m) => m.unread).length
@@ -122,7 +139,7 @@ function Sidebar({ open, onClose }) {
         </div>
 
         <nav className="nav-scroll">
-          {NAV.map((group) => (
+          {navFor(auth?.role).map((group) => (
             <div className="nav-group" key={group.label}>
               <div className="nav-group__label">{group.label}</div>
               {group.items.map((item) => {
@@ -167,7 +184,7 @@ function Sidebar({ open, onClose }) {
             <Avatar name={gym.ownerName} size="sm" />
             <div className="sidebar__user-meta">
               <div className="sidebar__user-name">{gym.ownerName}</div>
-              <div className="sidebar__user-role">Owner · {gym.name}</div>
+              <div className="sidebar__user-role">{roleLabel(auth?.role)} · {gym.name}</div>
             </div>
             <button className="icon-btn" onClick={logout} title="Log out" aria-label="Log out">
               <LogOut />

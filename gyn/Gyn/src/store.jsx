@@ -54,6 +54,8 @@ export function StoreProvider({ children }) {
   const [recovery, setRecovery] = useState(
     () => typeof window !== 'undefined' && /type=recovery/.test(window.location.hash),
   )
+  // False until the saved Supabase session is checked on first load.
+  const [authReady, setAuthReady] = useState(!supabase)
 
   const commit = useCallback((next) => {
     stateRef.current = next
@@ -102,10 +104,12 @@ export function StoreProvider({ children }) {
           email: user.email || ws.gym.email,
         }
       }
+      // Admin is kept in app_metadata. Users cannot change that field themselves.
+      const isAdmin = user.app_metadata?.role === 'admin'
       ws.auth = {
         authed: true,
         email: user.email || '',
-        role: meta.role || pickedRole || 'owner',
+        role: isAdmin ? 'admin' : meta.role || pickedRole || 'owner',
         userId: user.id,
         demo: false,
       }
@@ -122,6 +126,27 @@ export function StoreProvider({ children }) {
       if (error) return { ok: false, message: authError(error.message) }
       openWorkspace(data.user, pickedRole)
       toast('Welcome back. Your gym is ready.')
+      return { ok: true }
+    },
+    [openWorkspace, toast],
+  )
+
+  // Private admin sign in. Only accounts with app_metadata.role = 'admin' pass.
+  const loginAdmin = useCallback(
+    async (email, password) => {
+      if (!supabase) return { ok: false, message: 'The login service is not connected yet.' }
+      const { data, error } = await supabase.auth.signInWithPassword({ email, password })
+      if (error) return { ok: false, message: authError(error.message) }
+      if (data.user?.app_metadata?.role !== 'admin') {
+        try {
+          await supabase.auth.signOut()
+        } catch {
+          // ignore sign out errors
+        }
+        return { ok: false, message: 'This account is not an admin account.' }
+      }
+      openWorkspace(data.user, 'admin')
+      toast('Admin access granted.')
       return { ok: true }
     },
     [openWorkspace, toast],
@@ -212,14 +237,23 @@ export function StoreProvider({ children }) {
   // Pick up an existing real session when the app loads.
   useEffect(() => {
     if (!supabase) return
-    supabase.auth.getSession().then(({ data }) => {
-      const user = data?.session?.user
-      if (user) openWorkspace(user, user.user_metadata?.role)
-    })
+    let alive = true
+    supabase.auth
+      .getSession()
+      .then(({ data }) => {
+        const user = data?.session?.user
+        if (alive && user) openWorkspace(user, user.user_metadata?.role)
+      })
+      .finally(() => {
+        if (alive) setAuthReady(true)
+      })
     const { data: sub } = supabase.auth.onAuthStateChange((event) => {
       if (event === 'PASSWORD_RECOVERY') setRecovery(true)
     })
-    return () => sub?.subscription?.unsubscribe()
+    return () => {
+      alive = false
+      sub?.subscription?.unsubscribe()
+    }
   }, [openWorkspace])
 
   // ---------- members ----------
@@ -961,8 +995,10 @@ export function StoreProvider({ children }) {
     toast,
     dismissToast,
     authConfigured,
+    authReady,
     recovery,
     login,
+    loginAdmin,
     signUp,
     resetPassword,
     updatePassword,

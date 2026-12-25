@@ -1522,10 +1522,13 @@
   height: 16px;
 }
 .more-link__title {
+  display: block;
   font-size: 12px;
   font-weight: 550;
 }
 .more-link__sub {
+  display: block;
+  margin-top: 1px;
   font-size: 9.5px;
   color: var(--muted-2);
 }
@@ -1742,4 +1745,29 @@
   .receipt {
     border-radius: 0;
   }
+}
+
+/* Private admin login and panel */
+.admin-login {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 28px 18px;
+  background: radial-gradient(1000px 500px at 50% -10%, rgba(var(--accent-rgb), 0.12), transparent 70%), var(--bg);
+}
+.admin-login .auth__card {
+  padding: 28px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--panel);
+}
+.admin-panel {
+  min-height: 100vh;
+  padding: 28px 20px 64px;
+  background: var(--bg);
+}
+.admin-panel__wrap {
+  max-width: 1100px;
+  margin: 0 auto;
 }
