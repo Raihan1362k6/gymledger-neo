@@ -31,7 +31,8 @@ const NAV = [
   { id: 'appearance', label: 'Appearance', icon: Palette },
   { id: 'whatsapp', label: 'WhatsApp', icon: Wallet },
   { id: 'billing', label: 'Billing & plan', icon: CreditCard },
-  { id: 'payments', label: 'Payments & QR', icon: QrCode },
+  { id: 'member-payments', label: 'Member payments', icon: QrCode },
+  { id: 'workspace-billing', label: 'Workspace billing', icon: Wallet },
   { id: 'data', label: 'Data & backup', icon: Database },
 ]
 
@@ -345,9 +346,9 @@ export default function Settings() {
             </>
           )}
 
-          {tab === 'payments' && (
+          {(tab === 'member-payments' || tab === 'workspace-billing') && (
             <>
-              {isOwner && (
+              {isOwner && tab === 'member-payments' && (
                 <>
                   <div className="card card--pad settings-section">
                     <div className="settings-section__title">Your payment details (for members)</div>
@@ -362,6 +363,26 @@ export default function Settings() {
                   </div>
 
                   <div className="card card--pad settings-section">
+                    <div className="settings-section__title">Member payments to verify</div>
+                    <div className="settings-section__sub">Members pay you. Check the transaction ID, then approve.</div>
+                    {memberPayments.filter((p) => p.status === 'pending').length === 0 && <div className="tiny dim">No pending member payments.</div>}
+                    {memberPayments.filter((p) => p.status === 'pending').map((p) => (
+                      <div className="settings-row" key={p.id}>
+                        <div>
+                          <div className="settings-row__title">{money(p.amount)}</div>
+                          <div className="settings-row__sub">Txn: {p.txn_id} � {p.created_at?.slice(0, 10)}</div>
+                        </div>
+                        <div className="row" style={{ gap: 6 }}>
+                          <button className="btn btn--primary btn--sm" onClick={async () => { try { await gymApi('member-payment-approve', { method: 'POST', body: { id: p.id } }); store.toast('Payment approved'); const mp = await gymApi('member-payments'); setMemberPayments(mp.payments || []) } catch (e) { store.toast(e.message, 'error') } }}>Approve</button>
+                          <button className="btn btn--ghost btn--sm" onClick={async () => { try { await gymApi('member-payment-reject', { method: 'POST', body: { id: p.id } }); store.toast('Payment rejected', 'info'); const mp = await gymApi('member-payments'); setMemberPayments(mp.payments || []) } catch (e) { store.toast(e.message, 'error') } }}>Reject</button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              )}
+{isOwner && tab === 'workspace-billing' && (
+                <div className="card card--pad settings-section">
                     <div className="settings-section__title">Workspace billing (pay the admin)</div>
                     <div className="settings-section__sub">Price set by the admin: {money(platform?.owner_price || 0)} / {platform?.owner_price_period || 'year'}. Paid until: {workspace?.paid_until || 'not paid'}.</div>
                     {platform?.admin_qr && <img src={platform.admin_qr} alt="Admin QR" style={{ maxWidth: 160 }} />}
@@ -381,33 +402,14 @@ export default function Settings() {
                     <div className="settings-section__title mt-3" style={{ fontSize: 13 }}>Your workspace payments</div>
                     {workspacePayments.length === 0 ? <div className="tiny dim">No payments yet.</div> : workspacePayments.map((p) => (
                       <div className="settings-row" key={p.id}>
-                        <div><div className="settings-row__title mono" style={{ fontSize: 11 }}>{p.txn_id}</div><div className="settings-row__sub">{p.created_at?.slice(0, 10)} · {money(p.amount)}</div></div>
+                        <div><div className="settings-row__title mono" style={{ fontSize: 11 }}>{p.txn_id}</div><div className="settings-row__sub">{p.created_at?.slice(0, 10)} � {money(p.amount)}</div></div>
                         <Badge tone={p.status === 'approved' ? 'green' : p.status === 'rejected' ? 'red' : 'amber'}>{p.status}</Badge>
                       </div>
                     ))}
                   </div>
+                )}
 
-                  <div className="card card--pad settings-section">
-                    <div className="settings-section__title">Member payments to verify</div>
-                    <div className="settings-section__sub">Members pay you. Check the transaction ID, then approve.</div>
-                    {memberPayments.filter((p) => p.status === 'pending').length === 0 && <div className="tiny dim">No pending member payments.</div>}
-                    {memberPayments.filter((p) => p.status === 'pending').map((p) => (
-                      <div className="settings-row" key={p.id}>
-                        <div>
-                          <div className="settings-row__title">{money(p.amount)}</div>
-                          <div className="settings-row__sub">Txn: {p.txn_id} · {p.created_at?.slice(0, 10)}</div>
-                        </div>
-                        <div className="row" style={{ gap: 6 }}>
-                          <button className="btn btn--primary btn--sm" onClick={async () => { try { await gymApi('member-payment-approve', { method: 'POST', body: { id: p.id } }); store.toast('Payment approved'); const mp = await gymApi('member-payments'); setMemberPayments(mp.payments || []) } catch (e) { store.toast(e.message, 'error') } }}>Approve</button>
-                          <button className="btn btn--ghost btn--sm" onClick={async () => { try { await gymApi('member-payment-reject', { method: 'POST', body: { id: p.id } }); store.toast('Payment rejected', 'info'); const mp = await gymApi('member-payments'); setMemberPayments(mp.payments || []) } catch (e) { store.toast(e.message, 'error') } }}>Reject</button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </>
-              )}
-
-              {store.auth?.app_metadata?.role === 'admin' && (
+              {store.auth?.app_metadata?.role === 'admin' && tab === 'workspace-billing' && (
                 <>
                   <div className="card card--pad settings-section">
                     <div className="settings-section__title">Workspace billing price (owners pay you)</div>
