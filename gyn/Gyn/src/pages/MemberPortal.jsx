@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import {
   CheckCircle2,
   CreditCard,
@@ -9,6 +10,7 @@ import {
   Phone,
   QrCode,
   ReceiptIndianRupee,
+  ShieldCheck,
   User,
   Wallet,
 } from 'lucide-react'
@@ -41,6 +43,7 @@ export default function MemberPortal() {
   } = useStore()
   const [tab, setTab] = useState('home')
   const [receipt, setReceipt] = useState(null)
+  const navigate = useNavigate()
 
   const me = useMemo(() => {
     const email = (auth?.email || '').toLowerCase()
@@ -110,6 +113,12 @@ export default function MemberPortal() {
           </button>
         </span>
       </header>
+
+      {auth?.role === 'admin' && (
+        <button type="button" className="admin-bar" onClick={() => navigate('/admin')}>
+          <ShieldCheck /> Admin preview · Return to Admin Page
+        </button>
+      )}
 
       <nav className="portal__tabs" aria-label="Member pages">
         {TABS.map(({ key, label, icon: Icon }) => (

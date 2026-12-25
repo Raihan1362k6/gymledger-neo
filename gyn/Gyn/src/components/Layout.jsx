@@ -520,6 +520,8 @@ function BottomNav({ onMenu }) {
 export default function Layout() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const location = useLocation()
+  const navigate = useNavigate()
+  const { auth } = useStore()
 
   useEffect(() => {
     setSidebarOpen(false)
@@ -530,6 +532,11 @@ export default function Layout() {
       <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
       <div className="main">
         <Topbar onMenu={() => setSidebarOpen(true)} />
+        {auth?.role === 'admin' && (
+          <button type="button" className="admin-bar" onClick={() => navigate('/admin')}>
+            <ShieldCheck /> Admin preview · Return to Admin Page
+          </button>
+        )}
         <main className="main-content">
           <Outlet />
         </main>

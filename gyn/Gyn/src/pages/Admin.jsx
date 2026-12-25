@@ -26,10 +26,14 @@ import { useStore } from '../store'
 import { Field, PageHead } from '../components/ui'
 import { money } from '../lib/utils'
 
+const ROLE_VIEWS = [
+  { to: '/member', title: 'Member View', sub: 'Open the member portal', icon: User },
+  { to: '/trainer', title: 'Trainer View', sub: 'Open the trainer portal', icon: Dumbbell },
+  { to: '/dashboard', title: 'Gym Owner View', sub: 'Open the full gym app', icon: LayoutDashboard },
+]
+
 const SECTIONS = [
   { to: '/dashboard', title: 'Dashboard', sub: 'Gym at a glance', icon: LayoutDashboard },
-  { to: '/member', title: 'Member portal', sub: 'What members see', icon: User },
-  { to: '/trainer', title: 'Trainer portal', sub: 'What trainers see', icon: Dumbbell },
   { to: '/members', title: 'Members', sub: 'Directory, renewals, dues', icon: Users },
   { to: '/payments', title: 'Payments', sub: 'Receipts and collections', icon: ReceiptIndianRupee },
   { to: '/plans', title: 'Plans', sub: 'Pricing and durations', icon: Layers },
@@ -177,6 +181,20 @@ export default function Admin() {
             <div className="detail-row"><span className="detail-row__label">Role</span><span>Admin</span></div>
             <div className="detail-row"><span className="detail-row__label">Access</span><span>All pages and tools</span></div>
           </div>
+        </div>
+
+        <div className="section-title">Role views</div>
+        <div className="role-views mb-3">
+          {ROLE_VIEWS.map(({ to, title, sub, icon: Icon }) => (
+            <button key={to} type="button" className="role-view" onClick={() => navigate(to)}>
+              <Icon />
+              <span>
+                <b>{title}</b>
+                <small>{sub}</small>
+              </span>
+              <ArrowRight />
+            </button>
+          ))}
         </div>
 
         <div className="section-title">All sections</div>

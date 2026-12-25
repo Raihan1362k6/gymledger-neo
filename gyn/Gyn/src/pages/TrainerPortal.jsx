@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import {
   CalendarDays,
   CheckCircle2,
@@ -10,6 +11,7 @@ import {
   Phone,
   QrCode,
   Search,
+  ShieldCheck,
   User,
   Users,
 } from 'lucide-react'
@@ -39,6 +41,7 @@ export default function TrainerPortal() {
   } = useStore()
   const [tab, setTab] = useState('home')
   const [query, setQuery] = useState('')
+  const navigate = useNavigate()
 
   const trainer = useMemo(() => {
     const list = staff || []
@@ -89,6 +92,12 @@ export default function TrainerPortal() {
           </button>
         </span>
       </header>
+
+      {auth?.role === 'admin' && (
+        <button type="button" className="admin-bar" onClick={() => navigate('/admin')}>
+          <ShieldCheck /> Admin preview · Return to Admin Page
+        </button>
+      )}
 
       <nav className="portal__tabs" aria-label="Trainer pages">
         {TABS.map(({ key, label, icon: Icon }) => (
