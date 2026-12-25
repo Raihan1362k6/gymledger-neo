@@ -11,6 +11,7 @@ freebuff-sites-build/
 department-hub/
 .env
 .env.*
+!.env.example
 *.log
 *.tsbuildinfo
 .DS_Store

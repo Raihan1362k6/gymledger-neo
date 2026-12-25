@@ -36,6 +36,9 @@ export function StoreProvider({ children }) {
   const [state, setState] = useState(loadInitial)
   const stateRef = useRef(state)
   const [toasts, setToasts] = useState([])
+  const [recovery, setRecovery] = useState(
+    () => typeof window !== 'undefined' && /type=recovery/.test(window.location.hash),
+  )
 
   const commit = useCallback((next) => {
     stateRef.current = next
@@ -147,6 +150,19 @@ export function StoreProvider({ children }) {
     return { ok: true }
   }, [])
 
+  // Finish a password reset: the email link signs the user in, then they pick a new password.
+  const updatePassword = useCallback(
+    async (password) => {
+      if (!supabase) return { ok: false, message: 'The login service is not connected yet.' }
+      const { data, error } = await supabase.auth.updateUser({ password })
+      if (error) return { ok: false, message: error.message }
+      setRecovery(false)
+      if (data?.user) openWorkspace(data.user, data.user.user_metadata?.role)
+      return { ok: true }
+    },
+    [openWorkspace],
+  )
+
   // The demo gym stays local. It does not create a real account.
   const loginDemo = useCallback(() => {
     let ws = readWorkspace(`${STORAGE_PREFIX}:demo`)
@@ -185,6 +201,10 @@ export function StoreProvider({ children }) {
       const user = data?.session?.user
       if (user) openWorkspace(user, user.user_metadata?.role)
     })
+    const { data: sub } = supabase.auth.onAuthStateChange((event) => {
+      if (event === 'PASSWORD_RECOVERY') setRecovery(true)
+    })
+    return () => sub?.subscription?.unsubscribe()
   }, [openWorkspace])
 
   // ---------- members ----------
@@ -926,9 +946,11 @@ export function StoreProvider({ children }) {
     toast,
     dismissToast,
     authConfigured,
+    recovery,
     login,
     signUp,
     resetPassword,
+    updatePassword,
     loginDemo,
     logout,
     addMember,

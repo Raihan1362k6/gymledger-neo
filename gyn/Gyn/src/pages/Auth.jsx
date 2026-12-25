@@ -24,7 +24,7 @@ const LOGIN_TYPES = [
 ]
 
 export default function Auth() {
-  const { login, signUp, resetPassword, loginDemo, authConfigured, gym, metrics, toast } = useStore()
+  const { login, signUp, resetPassword, updatePassword, recovery, loginDemo, authConfigured, gym, metrics, toast } = useStore()
   const location = useLocation()
   const navigate = useNavigate()
   const register = location.pathname === '/register'
@@ -33,6 +33,7 @@ export default function Auth() {
   const [gymName, setGymName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [newPassword, setNewPassword] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -50,7 +51,7 @@ export default function Auth() {
       return
     }
     if (!authConfigured) {
-      setError('Real sign-in is not active yet. The site owner must add the login service keys.')
+      setError('Real sign-in is not active yet. The site owner must add the Supabase keys.')
       return
     }
     setBusy(true)
@@ -75,7 +76,7 @@ export default function Auth() {
       return
     }
     if (!authConfigured) {
-      setError('Real sign-in is not active yet. The site owner must add the login service keys.')
+      setError('Real sign-in is not active yet. The site owner must add the Supabase keys.')
       return
     }
     setBusy(true)
@@ -83,6 +84,29 @@ export default function Auth() {
     setBusy(false)
     if (result.ok) setNotice('Password reset link sent. Check your email.')
     else setError(result.message || 'Could not send the reset email.')
+  }
+
+  const savePassword = async (e) => {
+    e.preventDefault()
+    setError('')
+    setNotice('')
+    if (newPassword.length < 6) {
+      setError('Enter a password of at least 6 characters.')
+      return
+    }
+    if (!authConfigured) {
+      setError('Real sign-in is not active yet. The site owner must add the Supabase keys.')
+      return
+    }
+    setBusy(true)
+    const result = await updatePassword(newPassword)
+    setBusy(false)
+    if (result.ok) {
+      toast('Password updated. You are signed in.')
+      navigate('/dashboard')
+      return
+    }
+    setError(result.message || 'Could not update the password. Try again.')
   }
 
   const demoLogin = () => {
@@ -148,6 +172,31 @@ export default function Auth() {
             <span className="brand__mark" style={{ width: 34, height: 34, fontSize: 15 }}>GL</span>
             <span style={{ fontFamily: 'var(--font-display)', fontWeight: 650, fontSize: 15 }}>GymLedger Neo</span>
           </div>
+          {recovery && (
+            <>
+              <h2 className="auth__title">Set a new password</h2>
+              <p className="auth__sub">Type a new password for {email.trim() || 'your account'}.</p>
+              <form className="auth__form" onSubmit={savePassword}>
+                <Field label="New password">
+                  <div className="input-icon">
+                    <Lock />
+                    <input
+                      className="input"
+                      type="password"
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      placeholder="••••••••"
+                    />
+                  </div>
+                </Field>
+                {error && <div className="auth__error" role="alert">{error}</div>}
+                <button className="btn btn--primary btn--lg btn--block" type="submit" disabled={busy}>
+                  {busy ? 'Saving…' : 'Save new password'} <ArrowRight />
+                </button>
+              </form>
+            </>
+          )}
+          <div style={{ display: recovery ? 'none' : 'contents' }}>
           <h2 className="auth__title">{register ? 'Start your gym' : 'Welcome back'}</h2>
           <p className="auth__sub">
             {register
@@ -245,6 +294,7 @@ export default function Auth() {
               <a href="/">← Back to the home page</a>
             </div>
             <div style={{ marginTop: 8 }}>GymLedger Neo · inspired by app.gymledger.in</div>
+          </div>
           </div>
         </div>
       </div>
