@@ -33,7 +33,7 @@ export default function CreateWorkspace() {
       return
     }
     if (!gymName.trim()) {
-      setError('Enter the gym name.')
+      setError('Enter the gym name. A gym workspace needs a gym name.')
       return
     }
     if (!email.trim() || !email.includes('@')) {
@@ -155,10 +155,10 @@ export default function CreateWorkspace() {
                     <input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="Raihan" />
                   </div>
                 </Field>
-                <Field label="Gym name">
+                <Field label="Gym name" hint="Required. This name shows in your workspace.">
                   <div className="input-icon">
                     <Building2 />
-                    <input className="input" value={gymName} onChange={(e) => setGymName(e.target.value)} placeholder="Iron Forge Fitness" />
+                    <input className="input" value={gymName} onChange={(e) => setGymName(e.target.value)} placeholder="Iron Forge Fitness" required />
                   </div>
                 </Field>
                 <Field label="Email">
