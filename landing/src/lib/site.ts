@@ -9,7 +9,7 @@ export const APP_URL = (
 export const links = {
   // Sign in and sign up open the app's own pages.
   signIn: `${APP_URL}/login`,
-  signUp: `${APP_URL}/register`,
+  signUp: `${APP_URL}/create-workspace`,
   // The preview opens the sign-in page too, never the demo dashboard.
   live: `${APP_URL}/login`,
 } as const;

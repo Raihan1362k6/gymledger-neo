@@ -76,20 +76,18 @@ export default function Auth() {
         })
       : await login(email.trim(), password, loginType)
     setBusy(false)
-    if (result.ok) {
+    if (result.ok && !result.pending) {
       if (register) {
         toast(
           result.role === 'member'
             ? 'Member account ready — welcome to GymLedger Neo'
-            : result.role === 'trainer'
-              ? 'Trainer account ready — welcome to GymLedger Neo'
-              : 'Gym created — welcome to GymLedger Neo',
+            : 'Trainer account ready — welcome to GymLedger Neo',
         )
       }
       navigate(homeFor(result.role || (register ? signupRole : loginType)))
       return
     }
-    if (result.needsConfirm) setNotice(result.message)
+    if (result.pending || result.pendingApproval || result.needsConfirm) setNotice(result.message)
     else setError(result.message || 'Something went wrong. Try again.')
   }
 
@@ -225,7 +223,7 @@ export default function Auth() {
           <h2 className="auth__title">
             {register
               ? signupRole === 'owner'
-                ? 'Start your gym'
+                ? 'Create your gym workspace'
                 : signupRole === 'trainer'
                   ? 'Join as a trainer'
                   : 'Join as a member'
@@ -234,7 +232,7 @@ export default function Auth() {
           <p className="auth__sub">
             {register
               ? signupRole === 'owner'
-                ? 'Create a workspace in seconds. The demo data is already inside.'
+                ? 'Send your gym details to the admin. Your workspace opens after the admin approves your login.'
                 : signupRole === 'trainer'
                   ? 'Create your trainer account. Demo clients are already inside.'
                   : 'Create your member account. A demo membership is already inside.'
@@ -324,6 +322,11 @@ export default function Auth() {
                 </button>
               )}
             </div>
+            {register && signupRole === 'owner' && (
+              <div className="auth__error auth__error--info" role="note">
+                Until the admin approves, signing in with this email shows a waiting message.
+              </div>
+            )}
             {error && <div className="auth__error" role="alert">{error}</div>}
             {notice && <div className="auth__error auth__error--info" role="status">{notice}</div>}
             <button className="btn btn--primary btn--lg btn--block" type="submit" disabled={busy}>
@@ -333,7 +336,7 @@ export default function Auth() {
                   : 'Signing in…'
                 : register
                   ? signupRole === 'owner'
-                    ? 'Create workspace'
+                    ? 'Create gym workspace'
                     : 'Create account'
                   : 'Sign in'} <ArrowRight />
             </button>
@@ -353,7 +356,7 @@ export default function Auth() {
             {register ? (
               <>Already have a workspace? <Link to="/login">Sign in</Link></>
             ) : (
-              <>New here? <Link to="/register">Create a gym workspace</Link></>
+              <>New here? <Link to="/create-workspace">Create a gym workspace</Link></>
             )}
             <div style={{ marginTop: 8 }}>
               <a href="/">← Back to the home page</a>

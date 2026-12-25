@@ -22,6 +22,23 @@ function authError(message) {
   return message || 'Something went wrong. Try again.'
 }
 
+const PENDING_APPROVAL =
+  'Your gym workspace is waiting for the admin to approve it. Try again after the admin approves your login.'
+
+function roleOf(user, pickedRole) {
+  if (user?.app_metadata?.role === 'admin') return 'admin'
+  return user?.user_metadata?.role || pickedRole || 'owner'
+}
+
+// Gym owners cannot enter until the admin approves their workspace.
+function isPendingOwner(user, role) {
+  return (
+    role === 'owner' &&
+    user?.app_metadata?.role !== 'admin' &&
+    user?.app_metadata?.workspace_approved !== true
+  )
+}
+
 // Each account gets its own workspace in this browser. The demo gym and the
 // signed-out state keep their own copies too.
 function workspaceKey(auth) {
@@ -155,7 +172,16 @@ export function StoreProvider({ children }) {
       if (!supabase) return { ok: false, message: 'The login service is not connected yet.' }
       const { data, error } = await supabase.auth.signInWithPassword({ email, password })
       if (error) return { ok: false, message: authError(error.message) }
-      const role = openWorkspace(data.user, pickedRole)
+      const role = roleOf(data.user, pickedRole)
+      if (isPendingOwner(data.user, role)) {
+        try {
+          await supabase.auth.signOut()
+        } catch {
+          // ignore sign out errors
+        }
+        return { ok: false, pendingApproval: true, message: PENDING_APPROVAL }
+      }
+      openWorkspace(data.user, pickedRole)
       toast(
         role === 'member'
           ? 'Welcome back. Your membership is ready.'
@@ -194,6 +220,37 @@ export function StoreProvider({ children }) {
     async (email, password, extra = {}) => {
       if (!supabase) return { ok: false, message: 'The login service is not connected yet.' }
       const picked = extra.role === 'trainer' || extra.role === 'member' ? extra.role : 'owner'
+      if (picked === 'owner') {
+        // A gym owner does not get a workspace right away. The request goes to the admin first.
+        let res
+        let data = {}
+        try {
+          res = await fetch('/api/workspace', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              action: 'register',
+              name: extra.name || '',
+              gymName: extra.gymName || '',
+              email,
+              password,
+            }),
+          })
+          data = await res.json().catch(() => ({}))
+        } catch {
+          return { ok: false, message: 'Could not reach the workspace service. Check your connection and try again.' }
+        }
+        if (!res.ok) {
+          return { ok: false, message: data.error || 'Could not send the gym request. Try again.' }
+        }
+        return {
+          ok: true,
+          pending: true,
+          role: 'owner',
+          message:
+            'Your gym workspace request is with the admin. Sign in with this email after the admin approves your login.',
+        }
+      }
       const { data, error } = await supabase.auth.signUp({
         email,
         password,
@@ -235,7 +292,18 @@ export function StoreProvider({ children }) {
       const { data, error } = await supabase.auth.updateUser({ password })
       if (error) return { ok: false, message: authError(error.message) }
       setRecovery(false)
-      if (data?.user) openWorkspace(data.user, data.user.user_metadata?.role)
+      if (data?.user) {
+        const role = roleOf(data.user, data.user.user_metadata?.role)
+        if (isPendingOwner(data.user, role)) {
+          try {
+            await supabase.auth.signOut()
+          } catch {
+            // ignore sign out errors
+          }
+          return { ok: false, pendingApproval: true, message: PENDING_APPROVAL }
+        }
+        openWorkspace(data.user, data.user.user_metadata?.role)
+      }
       return { ok: true }
     },
     [openWorkspace],
@@ -280,7 +348,14 @@ export function StoreProvider({ children }) {
       .getSession()
       .then(({ data }) => {
         const user = data?.session?.user
-        if (alive && user) openWorkspace(user, user.user_metadata?.role)
+        if (alive && user) {
+          const role = roleOf(user, user.user_metadata?.role)
+          if (isPendingOwner(user, role)) {
+            supabase.auth.signOut().catch(() => {})
+          } else {
+            openWorkspace(user, user.user_metadata?.role)
+          }
+        }
       })
       .finally(() => {
         if (alive) setAuthReady(true)
@@ -1018,6 +1093,46 @@ export function StoreProvider({ children }) {
     [commit, toast],
   )
 
+  // ---------- admin workspace approvals ----------
+  const workspaceApi = useCallback(async (options = {}) => {
+    if (!supabase) return { ok: false, error: 'The login service is not connected yet.' }
+    const { data } = await supabase.auth.getSession()
+    const token = data?.session?.access_token
+    if (!token) return { ok: false, error: 'Admin session not found. Sign in again.' }
+    let res
+    let body = {}
+    try {
+      res = await fetch('/api/workspace', {
+        method: options.method || 'GET',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+        },
+        body: options.body ? JSON.stringify(options.body) : undefined,
+      })
+      body = await res.json().catch(() => ({}))
+    } catch {
+      return { ok: false, error: 'Could not reach the approval service. Check your connection and try again.' }
+    }
+    if (!res.ok) return { ok: false, error: body.error || 'The approval service failed. Try again.' }
+    return { ok: true, ...body }
+  }, [])
+
+  const listWorkspaceRequests = useCallback(async () => {
+    const out = await workspaceApi()
+    if (!out.ok) return out
+    return { ok: true, pending: out.pending || [] }
+  }, [workspaceApi])
+
+  const approveWorkspace = useCallback(
+    async (userId) => {
+      const out = await workspaceApi({ method: 'POST', body: { action: 'approve', userId } })
+      if (out.ok) toast('Gym workspace approved. The owner can sign in now.')
+      return out
+    },
+    [workspaceApi, toast],
+  )
+
   const resetDemo = useCallback(() => {
     const seed = makeSeed()
     seed.gym.theme = stateRef.current.gym.theme
@@ -1083,6 +1198,8 @@ export function StoreProvider({ children }) {
     exportData,
     importData,
     resetDemo,
+    listWorkspaceRequests,
+    approveWorkspace,
   }
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>

@@ -20,6 +20,7 @@ import Guides from './pages/Guides'
 import Settings from './pages/Settings'
 import More from './pages/More'
 import Auth from './pages/Auth'
+import CreateWorkspace from './pages/CreateWorkspace'
 import Admin from './pages/Admin'
 import MemberPortal from './pages/MemberPortal'
 import TrainerPortal from './pages/TrainerPortal'
@@ -75,6 +76,7 @@ function Router() {
             session is still saved in the browser. */}
         <Route path="/login" element={<Auth />} />
         <Route path="/register" element={<Auth />} />
+        <Route path="/create-workspace" element={<CreateWorkspace />} />
         {/* Private admin route. It is not linked from any public page. */}
         <Route path="/admin" element={<Admin />} />
         <Route

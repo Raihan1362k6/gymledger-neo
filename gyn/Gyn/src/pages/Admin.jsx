@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   ArrowRight,
@@ -13,6 +13,7 @@ import {
   MessageCircle,
   QrCode,
   ReceiptIndianRupee,
+  RefreshCw,
   Settings2,
   ShieldCheck,
   Sparkles,
@@ -24,7 +25,7 @@ import {
 } from 'lucide-react'
 import { useStore } from '../store'
 import { Field, PageHead } from '../components/ui'
-import { money } from '../lib/utils'
+import { fmtDate, money } from '../lib/utils'
 
 const ROLE_VIEWS = [
   { to: '/member', title: 'Member View', sub: 'Open the member portal', icon: User },
@@ -50,12 +51,56 @@ const SECTIONS = [
 ]
 
 export default function Admin() {
-  const { auth, authReady, loginAdmin, authConfigured, gym, metrics, logout } = useStore()
+  const {
+    auth,
+    authReady,
+    loginAdmin,
+    authConfigured,
+    gym,
+    metrics,
+    logout,
+    listWorkspaceRequests,
+    approveWorkspace,
+  } = useStore()
   const navigate = useNavigate()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [requests, setRequests] = useState([])
+  const [reqLoading, setReqLoading] = useState(false)
+  const [reqError, setReqError] = useState('')
+  const [approving, setApproving] = useState('')
+  const isAdmin = auth?.role === 'admin'
+
+  const loadRequests = useCallback(async () => {
+    setReqLoading(true)
+    setReqError('')
+    const out = await listWorkspaceRequests()
+    setReqLoading(false)
+    if (!out.ok) {
+      setReqError(out.error || 'Could not load workspace requests.')
+      setRequests([])
+      return
+    }
+    setRequests(out.pending || [])
+  }, [listWorkspaceRequests])
+
+  useEffect(() => {
+    if (isAdmin) loadRequests()
+  }, [isAdmin, loadRequests])
+
+  const approve = async (id) => {
+    setApproving(id)
+    setReqError('')
+    const out = await approveWorkspace(id)
+    setApproving('')
+    if (!out.ok) {
+      setReqError(out.error || 'Could not approve the request.')
+      return
+    }
+    setRequests((prev) => prev.filter((r) => r.id !== id))
+  }
 
   const submit = async (e) => {
     e.preventDefault()
@@ -181,6 +226,50 @@ export default function Admin() {
             <div className="detail-row"><span className="detail-row__label">Role</span><span>Admin</span></div>
             <div className="detail-row"><span className="detail-row__label">Access</span><span>All pages and tools</span></div>
           </div>
+        </div>
+
+        <div className="section-title">Gym workspace requests</div>
+        <div className="card card--pad mb-3">
+          <div
+            className="row-between wrap"
+            style={{ gap: 10, marginBottom: requests.length || reqError ? 12 : 0 }}
+          >
+            <div>
+              <div className="card__title">Waiting for approval</div>
+              <div className="card__sub">
+                {reqLoading
+                  ? 'Loading requests…'
+                  : requests.length
+                    ? `${requests.length} gym ${requests.length === 1 ? 'workspace is' : 'workspaces are'} waiting for your approval.`
+                    : 'No gym workspace is waiting for approval.'}
+              </div>
+            </div>
+            <button className="btn btn--ghost" type="button" onClick={loadRequests} disabled={reqLoading}>
+              <RefreshCw /> Refresh
+            </button>
+          </div>
+          {reqError && <div className="auth__error" role="alert">{reqError}</div>}
+          {requests.length > 0 && (
+            <div className="req-list">
+              {requests.map((r) => (
+                <div className="req-item" key={r.id}>
+                  <div className="req-item__main">
+                    <b>{r.gymName || 'Gym workspace'}</b>
+                    <span>{r.name || 'Gym owner'} · {r.email}</span>
+                    <small>Requested {r.createdAt ? fmtDate(String(r.createdAt).slice(0, 10)) : 'just now'}</small>
+                  </div>
+                  <button
+                    className="btn btn--primary"
+                    type="button"
+                    onClick={() => approve(r.id)}
+                    disabled={approving === r.id}
+                  >
+                    {approving === r.id ? 'Approving…' : 'Approve'}
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
         <div className="section-title">Role views</div>
