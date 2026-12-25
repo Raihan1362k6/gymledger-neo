@@ -30,6 +30,21 @@ async function callerFromToken(token) {
   return ok ? data : null
 }
 
+async function listAllUsersGym() {
+  const users = []
+  for (let page = 1; page <= 50; page += 1) {
+    const { ok, data } = await jsonFetch(
+      `${SUPABASE_URL}/auth/v1/admin/users?page=${page}&per_page=200`,
+      { headers: authHeaders() },
+    )
+    if (!ok) throw new Error('Could not load users.')
+    const batch = data?.users || []
+    users.push(...batch)
+    if (batch.length < 200) break
+  }
+  return users
+}
+
 function isAdmin(caller) {
   if (!caller) return false
   return caller.app_metadata?.role === 'admin' && ADMINS.includes(String(caller.email || '').toLowerCase())
@@ -440,6 +455,85 @@ module.exports = async (req, res) => {
         }
       }
       res.status(200).json({ ok: true, payment })
+      return
+    }
+
+    // --- Owners list (admin) ---
+    if (req.method === 'GET' && action === 'owners') {
+      if (!isAdmin(caller)) { res.status(403).json({ error: 'Only admin.' }); return }
+      const users = await listAllUsersGym()
+      const owners = users.filter((u) => roleOf(u) === 'owner')
+      const { ok: okW, data: wsList } = await jsonFetch(`${SUPABASE_URL}/rest/v1/workspaces?select=*`, { headers: authHeaders() })
+      const wsMap = {}
+      if (okW && Array.isArray(wsList)) for (const w of wsList) wsMap[w.id] = w
+      const out = owners.map((u) => {
+        const w = wsMap[u.id]
+        return {
+          id: u.id,
+          email: u.email || '',
+          name: u.user_metadata?.name || '',
+          gymName: u.user_metadata?.gym_name || w?.gym_name || '',
+          approved: u.app_metadata?.workspace_approved === true,
+          plan: u.app_metadata?.workspace_plan || u.user_metadata?.workspace_plan || w?.plan || 'yearly',
+          paidUntil: u.app_metadata?.workspace_paid_until || w?.paid_until || null,
+          joinCode: w?.join_code || '',
+        }
+      })
+      res.status(200).json({ ok: true, owners: out })
+      return
+    }
+
+    if (req.method === 'POST' && action === 'owner-grant') {
+      if (!isAdmin(caller)) { res.status(403).json({ error: 'Only admin.' }); return }
+      const ownerId = String(body.owner_id || '')
+      if (!ownerId) { res.status(400).json({ error: 'Send the owner id.' }); return }
+      const plan = ['monthly', 'quarterly', 'yearly'].includes(String(body.plan || '').toLowerCase()) ? String(body.plan).toLowerCase() : 'yearly'
+      const months = plan === 'monthly' ? 1 : plan === 'quarterly' ? 3 : 12
+      const end = new Date()
+      end.setMonth(end.getMonth() + months)
+      const paidUntil = end.toISOString().slice(0, 10)
+      await dbUpdate('workspaces', `id=eq.${encodeURIComponent(ownerId)}`, { plan, paid_until: paidUntil, updated_at: new Date().toISOString() })
+      const found = await jsonFetch(`${SUPABASE_URL}/auth/v1/admin/users/${encodeURIComponent(ownerId)}`, { headers: authHeaders() })
+      const user = found.ok ? found.data : null
+      if (user) {
+        await jsonFetch(`${SUPABASE_URL}/auth/v1/admin/users/${encodeURIComponent(ownerId)}`, {
+          method: 'PUT',
+          headers: { ...authHeaders(), 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            app_metadata: {
+              ...(user.app_metadata || {}),
+              workspace_approved: true,
+              workspace_paid_until: paidUntil,
+              workspace_plan: plan,
+            },
+          }),
+        })
+      }
+      res.status(200).json({ ok: true, paidUntil, plan })
+      return
+    }
+
+    if (req.method === 'POST' && action === 'owner-cancel') {
+      if (!isAdmin(caller)) { res.status(403).json({ error: 'Only admin.' }); return }
+      const ownerId = String(body.owner_id || '')
+      if (!ownerId) { res.status(400).json({ error: 'Send the owner id.' }); return }
+      await dbUpdate('workspaces', `id=eq.${encodeURIComponent(ownerId)}`, { paid_until: null, updated_at: new Date().toISOString() })
+      const found = await jsonFetch(`${SUPABASE_URL}/auth/v1/admin/users/${encodeURIComponent(ownerId)}`, { headers: authHeaders() })
+      const user = found.ok ? found.data : null
+      if (user) {
+        await jsonFetch(`${SUPABASE_URL}/auth/v1/admin/users/${encodeURIComponent(ownerId)}`, {
+          method: 'PUT',
+          headers: { ...authHeaders(), 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            app_metadata: {
+              ...(user.app_metadata || {}),
+              workspace_approved: false,
+              workspace_paid_until: null,
+            },
+          }),
+        })
+      }
+      res.status(200).json({ ok: true })
       return
     }
 

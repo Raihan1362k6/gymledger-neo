@@ -75,6 +75,8 @@ export default function Admin() {
   const [approving, setApproving] = useState('')
   const [platform, setPlatform] = useState(null)
   const [ownerPayments, setOwnerPayments] = useState([])
+  const [owners, setOwners] = useState([])
+  const [ownersLoading, setOwnersLoading] = useState(false)
   const [savingPlatform, setSavingPlatform] = useState(false)
   const isAdmin = auth?.role === 'admin'
 
@@ -86,9 +88,21 @@ export default function Admin() {
     } catch {}
   }, [])
 
+  const loadOwners = useCallback(async () => {
+    setOwnersLoading(true)
+    try {
+      const r = await gymApi('owners')
+      setOwners(r.owners || [])
+    } catch {}
+    finally { setOwnersLoading(false) }
+  }, [])
+
   useEffect(() => {
     if (isAdmin) loadBilling()
   }, [isAdmin, loadBilling])
+  useEffect(() => {
+    if (isAdmin) loadOwners()
+  }, [isAdmin, loadOwners])
 
   const loadRequests = useCallback(async () => {
     setReqLoading(true)
@@ -287,6 +301,63 @@ export default function Admin() {
               ))}
             </div>
           )}
+        </div>
+
+        <div className="section-title">Gym owners</div>
+        <div className="card card--pad mb-3">
+          <div className="row-between wrap" style={{ gap: 10, marginBottom: 10 }}>
+            <div>
+              <div className="card__title">All gym owners</div>
+              <div className="card__sub">Manage website access and membership for each owner.</div>
+            </div>
+            <button className="btn btn--ghost" type="button" onClick={loadOwners} disabled={ownersLoading}>
+              <RefreshCw /> Refresh
+            </button>
+          </div>
+          {ownersLoading && <div className="tiny dim">Loading owners…</div>}
+          {!ownersLoading && owners.length === 0 && <div className="tiny dim">No gym owners yet.</div>}
+          {owners.map((o) => (
+            <div className="req-item" key={o.id}>
+              <div className="req-item__main">
+                <b>{o.gymName || 'Gym workspace'}</b>
+                <span>{o.name || 'Gym owner'} · {o.email}</span>
+                <small>
+                  Plan: {o.plan} · {o.approved ? (o.paidUntil ? `Paid until ${o.paidUntil}` : 'Approved, not paid') : 'Not approved'}
+                </small>
+              </div>
+              <div className="row" style={{ gap: 6 }}>
+                <select
+                  className="input"
+                  style={{ width: 110 }}
+                  defaultValue={o.plan}
+                  onChange={async (e) => {
+                    const plan = e.target.value
+                    try {
+                      await gymApi('owner-grant', { method: 'POST', body: { owner_id: o.id, plan } })
+                      toast('Membership granted')
+                      await loadOwners()
+                    } catch (err) { toast(err.message, 'error') }
+                  }}
+                >
+                  <option value="monthly">Monthly</option>
+                  <option value="quarterly">Quarterly</option>
+                  <option value="yearly">Yearly</option>
+                </select>
+                <button
+                  className="btn btn--danger btn--sm"
+                  onClick={async () => {
+                    try {
+                      await gymApi('owner-cancel', { method: 'POST', body: { owner_id: o.id } })
+                      toast('Membership cancelled', 'info')
+                      await loadOwners()
+                    } catch (err) { toast(err.message, 'error') }
+                  }}
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          ))}
         </div>
 
         <div className="section-title">Workspace billing (owners pay you)</div>
