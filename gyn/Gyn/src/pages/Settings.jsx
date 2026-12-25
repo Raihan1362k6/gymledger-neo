@@ -66,10 +66,11 @@ export default function Settings() {
   const [memberPayments, setMemberPayments] = useState([])
   const [workspacePayments, setWorkspacePayments] = useState([])
   const [payTxn, setPayTxn] = useState('')
+  const [payPlan, setPayPlan] = useState('yearly')
   const [payAmount, setPayAmount] = useState('')
   const [savingPay, setSavingPay] = useState(false)
   useEffect(() => {
-    if (tab !== 'payments') return
+    if (tab !== 'member-payments' && tab !== 'workspace-billing') return
     let alive = true
     ;(async () => {
       try {
@@ -84,7 +85,10 @@ export default function Settings() {
         setOwnerUpi(w.workspace?.owner_upi || '')
         setOwnerQr(w.workspace?.owner_qr || '')
         setPlatform(p.settings)
-        setPayAmount(String(p.settings?.owner_price || ''))
+        const chosenPlan = w.workspace?.plan || store.auth?.plan || 'yearly'
+        setPayPlan(chosenPlan)
+        const price = chosenPlan === 'monthly' ? p.settings?.price_monthly : chosenPlan === 'quarterly' ? p.settings?.price_quarterly : p.settings?.price_yearly
+        setPayAmount(String(price || p.settings?.owner_price || ''))
         setMemberPayments(mp.payments || [])
         setWorkspacePayments(wp.payments || [])
       } catch {}
@@ -387,12 +391,24 @@ export default function Settings() {
                     <div className="settings-section__sub">Price set by the admin: {money(platform?.owner_price || 0)} / {platform?.owner_price_period || 'year'}. Paid until: {workspace?.paid_until || 'not paid'}.</div>
                     {platform?.admin_qr && <img src={platform.admin_qr} alt="Admin QR" style={{ maxWidth: 160 }} />}
                     {platform?.admin_upi && <div className="tiny">Admin UPI: {platform.admin_upi}</div>}
+                    <Field label="Plan">
+                      <select className="input" value={payPlan} onChange={(e) => {
+                        const v = e.target.value
+                        setPayPlan(v)
+                        const price = v === 'monthly' ? platform?.price_monthly : v === 'quarterly' ? platform?.price_quarterly : platform?.price_yearly
+                        if (price) setPayAmount(String(price))
+                      }}>
+                        <option value="monthly">Monthly — {money(platform?.price_monthly || 0)}</option>
+                        <option value="quarterly">Quarterly — {money(platform?.price_quarterly || 0)}</option>
+                        <option value="yearly">Yearly — {money(platform?.price_yearly || 0)}</option>
+                      </select>
+                    </Field>
                     <Field label="Transaction ID"><input className="input" value={payTxn} onChange={(e) => setPayTxn(e.target.value)} placeholder="UPI transaction ID" /></Field>
                     <Field label="Amount (INR)"><input className="input" type="number" value={payAmount} onChange={(e) => setPayAmount(e.target.value)} /></Field>
                     <button className="btn btn--primary" disabled={savingPay} onClick={async () => {
                       setSavingPay(true)
                       try {
-                        await gymApi('workspace-payment', { method: 'POST', body: { txn_id: payTxn, amount: Number(payAmount) } })
+                        await gymApi('workspace-payment', { method: 'POST', body: { txn_id: payTxn, amount: Number(payAmount), plan: payPlan } })
                         setPayTxn('')
                         store.toast('Payment submitted. Waiting for admin approval.')
                         const wp = await gymApi('workspace-payments'); setWorkspacePayments(wp.payments || [])

@@ -31,11 +31,13 @@ function isPendingOwner(user) {
   return roleOf(user) === 'owner' && user?.app_metadata?.workspace_approved !== true
 }
 
+const VALID_PLANS = ['monthly', 'quarterly', 'yearly']
 async function registerOwner(body) {
   const name = String(body.name || '').trim()
   const gymName = String(body.gymName || '').trim()
   const email = String(body.email || '').trim().toLowerCase()
   const password = String(body.password || '')
+  const plan = VALID_PLANS.includes(String(body.plan || '').toLowerCase()) ? String(body.plan).toLowerCase() : 'yearly'
   if (!name) return { status: 400, error: 'Enter your name.' }
   if (!gymName) return { status: 400, error: 'Enter the gym name.' }
   if (!email.includes('@')) return { status: 400, error: 'Enter a valid email address.' }
@@ -48,8 +50,8 @@ async function registerOwner(body) {
       email,
       password,
       email_confirm: true,
-      user_metadata: { name, gym_name: gymName, role: 'owner' },
-      app_metadata: { workspace_approved: false },
+      user_metadata: { name, gym_name: gymName, role: 'owner', workspace_plan: plan },
+      app_metadata: { workspace_approved: false, workspace_plan: plan },
     }),
   })
   if (!ok) {
@@ -135,6 +137,7 @@ module.exports = async (req, res) => {
           email: u.email || '',
           name: u.user_metadata?.name || '',
           gymName: u.user_metadata?.gym_name || '',
+          plan: u.user_metadata?.workspace_plan || u.app_metadata?.workspace_plan || 'yearly',
           createdAt: u.created_at || '',
         }))
         .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))

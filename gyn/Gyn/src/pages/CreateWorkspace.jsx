@@ -19,6 +19,7 @@ export default function CreateWorkspace() {
   const navigate = useNavigate()
   const [name, setName] = useState('')
   const [gymName, setGymName] = useState('')
+  const [plan, setPlan] = useState('yearly')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
@@ -53,6 +54,7 @@ export default function CreateWorkspace() {
       name: name.trim(),
       gymName: gymName.trim(),
       role: 'owner',
+      plan,
     })
     setBusy(false)
     if (result.ok && result.pending) {
@@ -160,6 +162,13 @@ export default function CreateWorkspace() {
                     <Building2 />
                     <input className="input" value={gymName} onChange={(e) => setGymName(e.target.value)} placeholder="Iron Forge Fitness" required />
                   </div>
+                </Field>
+                <Field label="Website plan" hint="Choose how long you want access to Barbellio. You pay the admin for this plan.">
+                  <select className="input" value={plan} onChange={(e) => setPlan(e.target.value)}>
+                    <option value="monthly">Monthly</option>
+                    <option value="quarterly">Quarterly (3 months)</option>
+                    <option value="yearly">Yearly</option>
+                  </select>
                 </Field>
                 <Field label="Email">
                   <div className="input-icon">

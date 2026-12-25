@@ -49,11 +49,16 @@ function homeFor(role) {
 
 function RequireAuth() {
   const { auth, authReady } = useStore()
+  const location = useLocation()
   if (!authReady) return <LoadingScreen />
   if (!auth?.authed) return <Navigate to="/login" replace />
   // Members and trainers get their own areas. Owners and admins use the full app.
   if (auth.role === 'member' || auth.role === 'trainer') {
     return <Navigate to={homeFor(auth.role)} replace />
+  }
+  // A gym owner must pay the website fee before using the app.
+  if (auth.role === 'owner' && !auth.paid && location.pathname !== '/settings') {
+    return <Navigate to="/settings?tab=workspace-billing" replace />
   }
   return <Layout />
 }

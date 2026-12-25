@@ -43,6 +43,7 @@ export default function Auth() {
   const [signupRole, setSignupRole] = useState('owner')
   const [name, setName] = useState('')
   const [gymName, setGymName] = useState('')
+  const [plan, setPlan] = useState('yearly')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
@@ -76,6 +77,7 @@ export default function Auth() {
           name: name.trim(),
           gymName: gymName.trim(),
           role: signupRole,
+          plan: signupRole === 'owner' ? plan : 'yearly',
         })
       : await login(email.trim(), password, loginType)
     setBusy(false)
@@ -289,12 +291,21 @@ export default function Auth() {
                   </div>
                 </Field>
                 {signupRole === 'owner' && (
-                  <Field label="Gym name" hint="Required. This name shows in your workspace.">
-                    <div className="input-icon">
-                      <Building2 />
-                      <input className="input" value={gymName} onChange={(e) => setGymName(e.target.value)} placeholder="Iron Forge Fitness" required />
-                    </div>
-                  </Field>
+                  <>
+                    <Field label="Gym name" hint="Required. This name shows in your workspace.">
+                      <div className="input-icon">
+                        <Building2 />
+                        <input className="input" value={gymName} onChange={(e) => setGymName(e.target.value)} placeholder="Iron Forge Fitness" required />
+                      </div>
+                    </Field>
+                    <Field label="Website plan" hint="How long you want access to Barbellio.">
+                      <select className="input" value={plan} onChange={(e) => setPlan(e.target.value)}>
+                        <option value="monthly">Monthly</option>
+                        <option value="quarterly">Quarterly (3 months)</option>
+                        <option value="yearly">Yearly</option>
+                      </select>
+                    </Field>
+                  </>
                 )}
               </>
             )}

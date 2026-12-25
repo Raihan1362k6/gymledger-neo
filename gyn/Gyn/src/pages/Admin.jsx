@@ -273,7 +273,7 @@ export default function Admin() {
                   <div className="req-item__main">
                     <b>{r.gymName || 'Gym workspace'}</b>
                     <span>{r.name || 'Gym owner'} · {r.email}</span>
-                    <small>Requested {r.createdAt ? fmtDate(String(r.createdAt).slice(0, 10)) : 'just now'}</small>
+                    <small>Plan: {r.plan || 'yearly'} · Requested {r.createdAt ? fmtDate(String(r.createdAt).slice(0, 10)) : 'just now'}</small>
                   </div>
                   <button
                     className="btn btn--primary"
@@ -294,8 +294,9 @@ export default function Admin() {
           <div className="card__title">Price owners pay for their gym workspace</div>
           <div className="card__sub">Owners see this price and pay you via QR or UPI. Separate from membership plans (those are set by each owner).</div>
           <div className="form-grid" style={{ marginTop: 10 }}>
-            <Field label="Price (INR)"><input className="input" type="number" value={platform?.owner_price ?? ''} onChange={(e) => setPlatform({ ...platform, owner_price: Number(e.target.value) })} /></Field>
-            <Field label="Period"><select className="input" value={platform?.owner_price_period || 'year'} onChange={(e) => setPlatform({ ...platform, owner_price_period: e.target.value })}><option value="month">Per month</option><option value="year">Per year</option></select></Field>
+            <Field label="Monthly price (INR)"><input className="input" type="number" value={platform?.price_monthly ?? ''} onChange={(e) => setPlatform({ ...platform, price_monthly: Number(e.target.value) })} /></Field>
+            <Field label="Quarterly price (INR)"><input className="input" type="number" value={platform?.price_quarterly ?? ''} onChange={(e) => setPlatform({ ...platform, price_quarterly: Number(e.target.value) })} /></Field>
+            <Field label="Yearly price (INR)"><input className="input" type="number" value={platform?.price_yearly ?? ''} onChange={(e) => setPlatform({ ...platform, price_yearly: Number(e.target.value) })} /></Field>
             <Field label="Admin UPI ID"><input className="input" value={platform?.admin_upi || ''} onChange={(e) => setPlatform({ ...platform, admin_upi: e.target.value })} placeholder="name@bank" /></Field>
             <Field label="Admin QR image URL"><input className="input" value={platform?.admin_qr || ''} onChange={(e) => setPlatform({ ...platform, admin_qr: e.target.value })} placeholder="https://..." /></Field>
           </div>
@@ -304,7 +305,7 @@ export default function Admin() {
             <button className="btn btn--primary" disabled={savingPlatform} onClick={async () => {
               setSavingPlatform(true)
               try {
-                const r = await gymApi('platform', { method: 'POST', body: { owner_price: platform.owner_price, owner_price_period: platform.owner_price_period, admin_upi: platform.admin_upi, admin_qr: platform.admin_qr } })
+                const r = await gymApi('platform', { method: 'POST', body: { price_monthly: platform.price_monthly, price_quarterly: platform.price_quarterly, price_yearly: platform.price_yearly, admin_upi: platform.admin_upi, admin_qr: platform.admin_qr } })
                 setPlatform(r.settings)
                 toast('Platform billing saved')
               } catch (e) { toast(e.message, 'error') }

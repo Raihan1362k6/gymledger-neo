@@ -79,12 +79,14 @@ async function ensureWorkspace(owner) {
   const { ok, data } = await jsonFetch(`${SUPABASE_URL}/rest/v1/workspaces?id=eq.${encodeURIComponent(id)}&select=*`, { headers: authHeaders() })
   if (ok && Array.isArray(data) && data.length) return data[0]
   const code = joinCode()
+  const plan = owner.user_metadata?.workspace_plan || owner.app_metadata?.workspace_plan || 'yearly'
   const ins = await dbInsert('workspaces', {
     id,
     gym_name: owner.user_metadata?.gym_name || 'My Gym',
     owner_name: owner.user_metadata?.name || '',
     owner_email: owner.email || '',
     join_code: code,
+    plan,
   })
   if (!ins.ok || !Array.isArray(ins.data) || !ins.data.length) throw new Error('Could not create workspace.')
   return ins.data[0]
@@ -146,13 +148,17 @@ module.exports = async (req, res) => {
 
     if (req.method === 'POST' && action === 'platform') {
       if (!isAdmin(caller)) { res.status(403).json({ error: 'Only admin can change platform settings.' }); return }
-      const price = Number(body.owner_price)
-      const period = String(body.owner_price_period || 'year').trim()
       const upi = String(body.admin_upi || '').trim()
       const qr = String(body.admin_qr || '').trim()
       const patch = {}
-      if (Number.isFinite(price) && price > 0) patch.owner_price = price
-      if (period) patch.owner_price_period = period
+      const pm = Number(body.price_monthly)
+      const pq = Number(body.price_quarterly)
+      const py = Number(body.price_yearly)
+      if (Number.isFinite(pm) && pm > 0) patch.price_monthly = pm
+      if (Number.isFinite(pq) && pq > 0) patch.price_quarterly = pq
+      if (Number.isFinite(py) && py > 0) patch.price_yearly = py
+      // backward compat: also store a default owner_price/yearly
+      if (Number.isFinite(py) && py > 0) { patch.owner_price = py; patch.owner_price_period = 'year' }
       patch.admin_upi = upi
       patch.admin_qr = qr
       patch.updated_at = new Date().toISOString()
@@ -379,14 +385,15 @@ module.exports = async (req, res) => {
       if (!txn) { res.status(400).json({ error: 'Enter the transaction ID.' }); return }
       const amount = Number(body.amount)
       if (!Number.isFinite(amount) || amount <= 0) { res.status(400).json({ error: 'Enter a valid amount.' }); return }
-      const period = String(body.period || 'year')
+      const plan = ['monthly','quarterly','yearly'].includes(String(body.plan || '').toLowerCase()) ? String(body.plan).toLowerCase() : (ws.plan || 'yearly')
+      const months = plan === 'monthly' ? 1 : plan === 'quarterly' ? 3 : 12
       const start = new Date()
       const end = new Date(start)
-      if (period === 'month') end.setMonth(end.getMonth() + 1)
-      else end.setFullYear(end.getFullYear() + 1)
+      end.setMonth(end.getMonth() + months)
       const r = await dbInsert('workspace_payments', {
         workspace_id: ws.id,
         owner_id: caller.id,
+        plan,
         amount,
         method: 'UPI QR',
         txn_id: txn,
@@ -411,7 +418,26 @@ module.exports = async (req, res) => {
       if (!r.ok || !Array.isArray(r.data) || !r.data.length) { res.status(400).json({ error: 'Could not update payment.' }); return }
       const payment = r.data[0]
       if (newStatus === 'approved') {
-        await dbUpdate('workspaces', `id=eq.${encodeURIComponent(payment.workspace_id)}`, { paid_until: payment.period_end })
+        await dbUpdate('workspaces', `id=eq.${encodeURIComponent(payment.workspace_id)}`, { paid_until: payment.period_end, plan: payment.plan || 'yearly' })
+        // Grant the owner access: record the paid-until date in their account metadata.
+        if (payment.owner_id) {
+          const id = encodeURIComponent(String(payment.owner_id))
+          const found = await jsonFetch(`${SUPABASE_URL}/auth/v1/admin/users/${id}`, { headers: authHeaders() })
+          const user = found.ok ? found.data : null
+          if (user) {
+            await jsonFetch(`${SUPABASE_URL}/auth/v1/admin/users/${id}`, {
+              method: 'PUT',
+              headers: { ...authHeaders(), 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                app_metadata: {
+                  ...(user.app_metadata || {}),
+                  workspace_paid_until: payment.period_end,
+                  workspace_plan: payment.plan || user.app_metadata?.workspace_plan || 'yearly',
+                },
+              }),
+            })
+          }
+        }
       }
       res.status(200).json({ ok: true, payment })
       return

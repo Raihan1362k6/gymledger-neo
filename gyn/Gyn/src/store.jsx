@@ -3,6 +3,7 @@ import { makeEmptyWorkspace } from './data/seed'
 import { addDays, addMonths, iso, parseDate, uid, daysBetween, monthKey, fmtDate, money } from './lib/utils'
 import { computeStats } from './lib/stats'
 import { supabase, authConfigured } from './lib/supabase'
+import { gymApi } from './lib/api'
 
 const STORAGE_PREFIX = 'gymledger_neo_v1'
 const StoreContext = createContext(null)
@@ -183,6 +184,7 @@ export function StoreProvider({ children }) {
           linkedStaff = trainer.id
         }
       }
+      const paidUntil = user.app_metadata?.workspace_paid_until || user.user_metadata?.workspace_paid_until || null
       ws.auth = {
         authed: true,
         email: user.email || '',
@@ -190,6 +192,9 @@ export function StoreProvider({ children }) {
         userId: user.id,
         memberId: ws.auth?.memberId || linkedMember || null,
         staffId: ws.auth?.staffId || linkedStaff || null,
+        plan: user.user_metadata?.workspace_plan || user.app_metadata?.workspace_plan || 'yearly',
+        paidUntil,
+        paid: Boolean(paidUntil && paidUntil >= iso()),
       }
       commit(ws)
       return role
@@ -265,6 +270,7 @@ export function StoreProvider({ children }) {
               gymName: extra.gymName || '',
               email,
               password,
+              plan: extra.plan || 'yearly',
             }),
           })
           data = await res.json().catch(() => ({}))
@@ -351,6 +357,33 @@ export function StoreProvider({ children }) {
     const guest = readWorkspace(`${STORAGE_PREFIX}:guest`) || makeEmptyWorkspace()
     commit({ ...guest, auth: { authed: false, email: '', role: '', userId: null } })
   }, [commit])
+
+  // Refresh the owner's paid status from the cloud (paid_until) when an owner is signed in.
+  useEffect(() => {
+    if (!supabase) return
+    if (!state.auth?.authed || state.auth?.role !== 'owner') return
+    let alive = true
+    ;(async () => {
+      try {
+        const r = await gymApi('workspace')
+        if (!alive) return
+        const pu = r.workspace?.paid_until || null
+        const plan = r.workspace?.plan || state.auth?.plan || 'yearly'
+        commit({
+          ...stateRef.current,
+          auth: {
+            ...stateRef.current.auth,
+            plan,
+            paidUntil: pu,
+            paid: Boolean(pu && pu >= iso()),
+          },
+        })
+      } catch {
+        // keep existing paid status
+      }
+    })()
+    return () => { alive = false }
+  }, [state.auth?.userId, state.auth?.role, state.auth?.authed])
 
   // Pick up an existing real session when the app loads.
   useEffect(() => {
