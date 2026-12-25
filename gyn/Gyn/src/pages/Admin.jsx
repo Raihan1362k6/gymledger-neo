@@ -77,6 +77,7 @@ export default function Admin() {
   const [ownerPayments, setOwnerPayments] = useState([])
   const [owners, setOwners] = useState([])
   const [ownersLoading, setOwnersLoading] = useState(false)
+  const [grantPlan, setGrantPlan] = useState({})
   const [savingPlatform, setSavingPlatform] = useState(false)
   const isAdmin = auth?.role === 'admin'
 
@@ -329,22 +330,27 @@ export default function Admin() {
                 <select
                   className="input"
                   style={{ width: 110 }}
-                  defaultValue={o.plan}
-                  onChange={async (e) => {
-                    const plan = e.target.value
-                    try {
-                      await gymApi('owner-grant', { method: 'POST', body: { owner_id: o.id, plan } })
-                      toast('Membership granted')
-                      await loadOwners()
-                    } catch (err) { toast(err.message, 'error') }
-                  }}
+                  value={grantPlan[o.id] || o.plan}
+                  onChange={(e) => setGrantPlan({ ...grantPlan, [o.id]: e.target.value })}
                 >
                   <option value="monthly">Monthly</option>
                   <option value="quarterly">Quarterly</option>
                   <option value="yearly">Yearly</option>
                 </select>
                 <button
-                  className="btn btn--danger btn--sm"
+                  className="btn btn--primary btn--sm"
+                  onClick={async () => {
+                    try {
+                      await gymApi('owner-grant', { method: 'POST', body: { owner_id: o.id, plan: grantPlan[o.id] || o.plan } })
+                      toast('Membership granted')
+                      await loadOwners()
+                    } catch (err) { toast(err.message, 'error') }
+                  }}
+                >
+                  Grant
+                </button>
+                <button
+                  className="btn btn--ghost btn--sm"
                   onClick={async () => {
                     try {
                       await gymApi('owner-cancel', { method: 'POST', body: { owner_id: o.id } })
@@ -354,6 +360,19 @@ export default function Admin() {
                   }}
                 >
                   Cancel
+                </button>
+                <button
+                  className="btn btn--danger btn--sm"
+                  onClick={async () => {
+                    if (!window.confirm('Delete this gym profile? This cannot be undone.')) return
+                    try {
+                      await gymApi('owner-delete', { method: 'POST', body: { owner_id: o.id } })
+                      toast('Gym profile deleted', 'info')
+                      await loadOwners()
+                    } catch (err) { toast(err.message, 'error') }
+                  }}
+                >
+                  Delete
                 </button>
               </div>
             </div>

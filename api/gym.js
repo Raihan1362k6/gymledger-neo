@@ -537,6 +537,21 @@ module.exports = async (req, res) => {
       return
     }
 
+    if (req.method === 'POST' && action === 'owner-delete') {
+      if (!isAdmin(caller)) { res.status(403).json({ error: 'Only admin.' }); return }
+      const ownerId = String(body.owner_id || '')
+      if (!ownerId) { res.status(400).json({ error: 'Send the owner id.' }); return }
+      // Remove the workspace (cascades to plans, members, payments).
+      await dbDelete('workspaces', `id=eq.${encodeURIComponent(ownerId)}`)
+      // Remove the auth account.
+      await jsonFetch(`${SUPABASE_URL}/auth/v1/admin/users/${encodeURIComponent(ownerId)}`, {
+        method: 'DELETE',
+        headers: authHeaders(),
+      })
+      res.status(200).json({ ok: true })
+      return
+    }
+
     // --- Admin overview ---
     if (req.method === 'GET' && action === 'admin') {
       if (!isAdmin(caller)) { res.status(403).json({ error: 'Only admin.' }); return }
