@@ -316,7 +316,7 @@ export default function Attendance() {
           {!filtered.length && <div className="tiny dim center" style={{ padding: 20 }}>No members match that search.</div>}
         </div>
         <div className="hint mt-2">
-          Demo: this simulates the door scanner. Real QR and fingerprint data flows in from the devices page.
+          Note: this simulates the door scanner. Real QR and fingerprint data flows in from the devices page.
         </div>
       </Modal>
     </div>

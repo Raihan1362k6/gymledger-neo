@@ -6,9 +6,7 @@ import {
   Database,
   Download,
   Palette,
-  RotateCcw,
   Save,
-  Settings2,
   ShieldCheck,
   Upload,
   User,
@@ -16,7 +14,7 @@ import {
   Zap,
 } from 'lucide-react'
 import { useStore } from '../store'
-import { Badge, Field, Modal, PageHead } from '../components/ui'
+import { Badge, Field, PageHead } from '../components/ui'
 import { cx, daysLeft, fmtDate, fmtShortDate, money } from '../lib/utils'
 
 const THEMES = [
@@ -36,7 +34,7 @@ const NAV = [
 
 export default function Settings() {
   const store = useStore()
-  const { gym, setTheme, updateGym, exportData, importData, resetDemo } = store
+  const { gym, setTheme, updateGym, exportData, importData } = store
   const [searchParams, setSearchParams] = useSearchParams()
   const tab = searchParams.get('tab') || 'profile'
   const [form, setForm] = useState({
@@ -47,7 +45,6 @@ export default function Settings() {
     address: gym.address,
     gstin: gym.gstin,
   })
-  const [resetOpen, setResetOpen] = useState(false)
 
   const setTab = (id) => {
     const next = new URLSearchParams(searchParams)
@@ -262,7 +259,7 @@ export default function Settings() {
                   </div>
                 </div>
                 <div className="row mt-3" style={{ gap: 8 }}>
-                  <button className="btn btn--primary" onClick={() => store.toast('Billing portal is mocked in this demo', 'info')}>
+                  <button className="btn btn--primary" onClick={() => store.toast('Billing portal is not connected yet.', 'info')}>
                     <CreditCard /> Manage billing
                   </button>
                   <button className="btn btn--ghost" onClick={() => setTab('data')}>
@@ -287,7 +284,7 @@ export default function Settings() {
                     <div className="row" style={{ gap: 10 }}>
                       <span className="mono" style={{ fontSize: 11.5 }}>{money(inv.amount)}</span>
                       <Badge tone={inv.status === 'Paid' ? 'green' : 'amber'}>{inv.status}</Badge>
-                      <button className="btn btn--ghost btn--sm" onClick={() => store.toast('Invoice download is demo-only', 'info')}>
+                      <button className="btn btn--ghost btn--sm" onClick={() => store.toast('Invoice download is not ready yet.', 'info')}>
                         <Download />
                       </button>
                     </div>
@@ -316,7 +313,7 @@ export default function Settings() {
             <>
               <div className="card card--pad settings-section">
                 <div className="settings-section__title">Backup & restore</div>
-                <div className="settings-section__sub">Your demo data lives in this browser. Download a backup before clearing site data.</div>
+                <div className="settings-section__sub">Your gym data lives in this browser. Download a backup before clearing site data.</div>
                 <div className="row wrap">
                   <button className="btn btn--primary" onClick={exportData}>
                     <Download /> Download JSON backup
@@ -334,50 +331,17 @@ export default function Settings() {
 
               <div className="card card--pad settings-section">
                 <div className="settings-section__title">Storage</div>
-                <div className="settings-section__sub">Where the app keeps your demo data.</div>
+                <div className="settings-section__sub">Where the app keeps your gym data.</div>
                 <div className="detail-row"><span className="detail-row__label">Browser storage</span><span className="detail-row__value">{Math.round(JSON.stringify(store).length / 1024)} KB</span></div>
                 <div className="detail-row"><span className="detail-row__label">Members</span><span className="detail-row__value">{store.members.length}</span></div>
                 <div className="detail-row"><span className="detail-row__label">Payments</span><span className="detail-row__value">{store.payments.length}</span></div>
                 <div className="detail-row"><span className="detail-row__label">Attendance records</span><span className="detail-row__value">{store.memberAttendance.length}</span></div>
               </div>
 
-              <div className="card card--pad" style={{ borderColor: 'rgba(var(--red-rgb),.25)' }}>
-                <div className="settings-section__title" style={{ color: 'var(--red)' }}>Danger zone</div>
-                <div className="settings-section__sub">Restore the original demo gym. Your current edits will be replaced.</div>
-                <button className="btn btn--danger" onClick={() => setResetOpen(true)}>
-                  <RotateCcw /> Reset demo data
-                </button>
-              </div>
             </>
           )}
         </div>
       </div>
-
-      <Modal
-        open={resetOpen}
-        onClose={() => setResetOpen(false)}
-        title="Reset the demo?"
-        sub="Every change you made will be replaced by the original seed data. Download a backup first if you want to keep it."
-        size="sm"
-        footer={
-          <>
-            <button className="btn btn--ghost" onClick={() => setResetOpen(false)}>Cancel</button>
-            <button
-              className="btn btn--danger"
-              onClick={() => {
-                resetDemo()
-                setResetOpen(false)
-              }}
-            >
-              <RotateCcw /> Reset everything
-            </button>
-          </>
-        }
-      >
-        <div className="row" style={{ gap: 8, color: 'var(--muted)', fontSize: 11.5 }}>
-          <Settings2 size={15} /> The theme you picked will be kept.
-        </div>
-      </Modal>
     </div>
   )
 }

@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import { makeSeed } from './data/seed'
+import { makeEmptyWorkspace } from './data/seed'
 import { addDays, addMonths, iso, parseDate, uid, daysBetween, monthKey, fmtDate, money } from './lib/utils'
 import { computeStats } from './lib/stats'
 import { supabase, authConfigured } from './lib/supabase'
@@ -39,20 +39,21 @@ function isPendingOwner(user, role) {
   )
 }
 
-// Each account gets its own workspace in this browser. The demo gym and the
-// signed-out state keep their own copies too.
+// Each account gets its own workspace in this browser. The signed-out state
+// keeps its own copy too.
 function workspaceKey(auth) {
   if (auth?.userId) return `${STORAGE_PREFIX}:${auth.userId}`
-  if (auth?.demo) return `${STORAGE_PREFIX}:demo`
   return `${STORAGE_PREFIX}:guest`
 }
 
+// Workspaces saved by older versions held demo data. Version 2 is an empty
+// workspace, so old demo data is ignored and removed on the next save.
 function readWorkspace(key) {
   try {
     const raw = localStorage.getItem(key)
     if (raw) {
       const parsed = JSON.parse(raw)
-      if (parsed && parsed.version === 1 && parsed.members) return parsed
+      if (parsed && parsed.version === 2 && parsed.members) return parsed
     }
   } catch {
     // ignore corrupted storage
@@ -61,7 +62,7 @@ function readWorkspace(key) {
 }
 
 function loadInitial() {
-  return readWorkspace(`${STORAGE_PREFIX}:guest`) || makeSeed()
+  return readWorkspace(`${STORAGE_PREFIX}:guest`) || makeEmptyWorkspace()
 }
 
 export function StoreProvider({ children }) {
@@ -87,6 +88,16 @@ export function StoreProvider({ children }) {
       // storage full or blocked
     }
   }, [state])
+
+  // Remove old demo workspaces saved by earlier versions.
+  useEffect(() => {
+    try {
+      localStorage.removeItem(`${STORAGE_PREFIX}:demo`)
+      localStorage.removeItem(STORAGE_PREFIX)
+    } catch {
+      // ignore storage errors
+    }
+  }, [])
 
   useEffect(() => {
     const theme = state.gym?.theme || 'green'
@@ -118,37 +129,58 @@ export function StoreProvider({ children }) {
       let linkedMember = null
       let linkedStaff = null
       if (!ws) {
-        ws = makeSeed()
+        ws = makeEmptyWorkspace()
         ws.gym = {
           ...ws.gym,
-          name: meta.gym_name || ws.gym.name,
-          ownerName: meta.name || ws.gym.ownerName,
-          email: user.email || ws.gym.email,
+          name: meta.gym_name || 'My Gym',
+          ownerName: meta.name || '',
+          email: user.email || '',
         }
-        // Link the new account to one demo record, so the member and trainer
-        // pages have something to show from the first sign in.
-        if (role === 'member' && ws.members[0]) {
-          const me = ws.members[0]
-          if (meta.name) me.name = meta.name
-          me.email = user.email || me.email
-          linkedMember = me.id
+        // A new member or trainer gets their own record, so their portal has
+        // something to show from the first sign in.
+        if (role === 'member') {
+          const plan = ws.plans[0]
+          const start = iso()
+          const member = {
+            id: uid('m'),
+            name: meta.name || (user.email || 'Member').split('@')[0],
+            phone: '',
+            email: user.email || '',
+            planId: plan.id,
+            joinDate: start,
+            startDate: start,
+            expiry: addMonths(plan.months, parseDate(start)),
+            status: 'active',
+            dues: 0,
+            lastSeen: 0,
+            notes: '',
+            gender: 'other',
+            dob: '',
+            address: '',
+            emergency: '',
+            frozenAt: null,
+            createdAt: new Date().toISOString(),
+          }
+          ws.members = [member, ...ws.members]
+          linkedMember = member.id
         }
         if (role === 'trainer') {
-          const idx = ws.staff.findIndex((s) => /trainer/i.test(s.role || ''))
-          if (idx >= 0) {
-            const oldName = ws.staff[idx].name
-            const newName = meta.name || oldName
-            ws.staff[idx] = { ...ws.staff[idx], name: newName, email: user.email || '' }
-            if (newName !== oldName) {
-              ws.ptPackages = ws.ptPackages.map((p) =>
-                p.trainer === oldName ? { ...p, trainer: newName } : p,
-              )
-              ws.ptSessions = (ws.ptSessions || []).map((p) =>
-                p.trainer === oldName ? { ...p, trainer: newName } : p,
-              )
-            }
-            linkedStaff = ws.staff[idx].id
+          const trainer = {
+            id: uid('s'),
+            name: meta.name || 'Trainer',
+            role: 'Trainer',
+            phone: '',
+            email: user.email || '',
+            salaryType: 'per-session',
+            salary: 0,
+            commission: 0,
+            joinDate: iso(),
+            status: 'active',
+            shift: '',
+            lastPaid: null,
           }
+          ws.staff = [...ws.staff, trainer]
+          linkedStaff = trainer.id
         }
       }
       ws.auth = {
@@ -156,7 +188,6 @@ export function StoreProvider({ children }) {
         email: user.email || '',
         role,
         userId: user.id,
-        demo: false,
         memberId: ws.auth?.memberId || linkedMember || null,
         staffId: ws.auth?.staffId || linkedStaff || null,
       }
@@ -309,25 +340,6 @@ export function StoreProvider({ children }) {
     [openWorkspace],
   )
 
-  // The demo gym stays local. It does not create a real account.
-  const loginDemo = useCallback(() => {
-    let ws = readWorkspace(`${STORAGE_PREFIX}:demo`)
-    if (!ws) {
-      const legacy = readWorkspace(STORAGE_PREFIX)
-      ws = legacy || makeSeed()
-      if (legacy) {
-        try {
-          localStorage.removeItem(STORAGE_PREFIX)
-        } catch {
-          // ignore
-        }
-      }
-    }
-    ws.auth = { authed: true, email: 'owner@ironforge.fit', role: 'owner', userId: null, demo: true }
-    commit(ws)
-    toast('Welcome to the demo gym.')
-  }, [commit, toast])
-
   const logout = useCallback(() => {
     if (stateRef.current?.auth?.userId) {
       try {
@@ -336,8 +348,8 @@ export function StoreProvider({ children }) {
         // ignore network errors on sign out
       }
     }
-    const guest = readWorkspace(`${STORAGE_PREFIX}:guest`) || makeSeed()
-    commit({ ...guest, auth: { authed: false, email: '', role: '', userId: null, demo: false } })
+    const guest = readWorkspace(`${STORAGE_PREFIX}:guest`) || makeEmptyWorkspace()
+    commit({ ...guest, auth: { authed: false, email: '', role: '', userId: null } })
   }, [commit])
 
   // Pick up an existing real session when the app loads.
@@ -1133,14 +1145,6 @@ export function StoreProvider({ children }) {
     [workspaceApi, toast],
   )
 
-  const resetDemo = useCallback(() => {
-    const seed = makeSeed()
-    seed.gym.theme = stateRef.current.gym.theme
-    seed.auth = stateRef.current.auth
-    commit(seed)
-    toast('Demo data restored')
-  }, [commit, toast])
-
   const value = {
     ...state,
     metrics,
@@ -1155,7 +1159,6 @@ export function StoreProvider({ children }) {
     signUp,
     resetPassword,
     updatePassword,
-    loginDemo,
     logout,
     addMember,
     updateMember,
@@ -1197,7 +1200,6 @@ export function StoreProvider({ children }) {
     setTheme,
     exportData,
     importData,
-    resetDemo,
     listWorkspaceRequests,
     approveWorkspace,
   }

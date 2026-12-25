@@ -91,14 +91,14 @@ export default function CreateWorkspace() {
           </h1>
           <p className="auth__lede">
             Register your gym here. Your details go to the admin for approval. When the admin
-            approves your login, your gym workspace opens with demo data ready to edit.
+            approves your login, your own empty gym workspace opens, ready for your members.
           </p>
           <div className="auth__features">
             {[
               'Send your gym name and owner details in one form',
               'The admin reviews every new gym before it opens',
               'Sign in after approval and your workspace is ready',
-              'Members, fees, receipts and check-ins in one place',
+              'Start empty. Add your members, fees and plans.',
             ].map((f) => (
               <div className="auth__feature" key={f}>
                 <CheckCircle2 /> {f}
@@ -107,7 +107,7 @@ export default function CreateWorkspace() {
           </div>
           <div className="row wrap mt-4" style={{ gap: 9 }}>
             <span className="hero-chip"><ShieldCheck /> Admin approved</span>
-            <span className="hero-chip"><Sparkles /> Demo data inside</span>
+            <span className="hero-chip"><Sparkles /> Your own workspace</span>
             <span className="hero-chip"><Zap /> No card needed</span>
           </div>
         </div>

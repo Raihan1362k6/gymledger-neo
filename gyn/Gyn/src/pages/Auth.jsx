@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import {
   ArrowRight,
-  BadgeCheck,
   CheckCircle2,
   Mail,
   Lock,
@@ -36,7 +35,7 @@ const homeFor = (role) => {
 }
 
 export default function Auth() {
-  const { login, signUp, resetPassword, updatePassword, recovery, loginDemo, authConfigured, gym, metrics, toast } = useStore()
+  const { login, signUp, resetPassword, updatePassword, recovery, authConfigured, gym, metrics, toast } = useStore()
   const location = useLocation()
   const navigate = useNavigate()
   const register = location.pathname === '/register'
@@ -132,11 +131,6 @@ export default function Auth() {
     setError(result.message || 'Could not update the password. Try again.')
   }
 
-  const demoLogin = () => {
-    loginDemo()
-    navigate('/dashboard')
-  }
-
   return (
     <div className="auth">
       <div className="auth__visual">
@@ -184,7 +178,7 @@ export default function Auth() {
         </div>
 
         <div className="auth__visual-foot">
-          <span className="badge badge--green">Live demo</span>
+          <span className="badge badge--green">Live</span>
           {metrics.activeCount} active members · {money(metrics.monthRevenue)} collected this month
         </div>
       </div>
@@ -234,9 +228,9 @@ export default function Auth() {
               ? signupRole === 'owner'
                 ? 'Send your gym details to the admin. Your workspace opens after the admin approves your login.'
                 : signupRole === 'trainer'
-                  ? 'Create your trainer account. Demo clients are already inside.'
-                  : 'Create your member account. A demo membership is already inside.'
-              : `Sign in to ${gym.name}.`}
+                  ? 'Create your trainer account and start with your clients.'
+                  : 'Create your member account and join your gym.'
+              : `Sign in to ${gym.name || 'GymLedger Neo'}.`}
           </p>
 
           {register && (
@@ -277,7 +271,7 @@ export default function Auth() {
 
           {!authConfigured && (
             <div className="auth__error auth__error--info" style={{ marginBottom: 14 }}>
-              Real sign-in is not connected yet. You can still use the demo gym below.
+              Real sign-in is not connected yet.
             </div>
           )}
 
@@ -341,16 +335,6 @@ export default function Auth() {
                   : 'Sign in'} <ArrowRight />
             </button>
           </form>
-
-          <div className="auth__divider">or</div>
-          <button className="btn btn--outline btn--block" onClick={demoLogin}>
-            <BadgeCheck /> Enter the demo gym
-          </button>
-
-          <div className="auth__demo">
-            <b>Demo mode.</b> Owner: <span className="mono">owner@ironforge.fit</span> · Password: <span className="mono">demo1234</span>.
-            Everything is editable and saved in your browser. Use Settings → Reset to restore.
-          </div>
 
           <div className="auth__foot">
             {register ? (

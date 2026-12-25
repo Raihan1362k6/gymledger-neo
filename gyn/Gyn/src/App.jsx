@@ -72,8 +72,8 @@ function Router() {
     <>
       <ScrollToTop />
       <Routes>
-        {/* Always show the sign-in and sign-up pages, even if a demo
-            session is still saved in the browser. */}
+        {/* Always show the sign-in and sign-up pages, even if a session
+            is still saved in the browser. */}
         <Route path="/login" element={<Auth />} />
         <Route path="/register" element={<Auth />} />
         <Route path="/create-workspace" element={<CreateWorkspace />} />

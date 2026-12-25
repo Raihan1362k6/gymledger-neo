@@ -58,7 +58,7 @@ export default function More() {
             <span className="ai-teaser__badge"><Sparkles /> GymLedger Neo</span>
             <div className="ai-teaser__title" style={{ fontSize: 21 }}>{gym.name}</div>
             <div className="ai-teaser__text">
-              {gym.ownerName} · {gym.plan} plan · {money(metrics.monthRevenue)} collected this month · demo data stored in your browser.
+              {gym.ownerName || 'Owner'} · {gym.plan} plan · {money(metrics.monthRevenue)} collected this month · data stored in your browser.
             </div>
           </div>
           <div className="row" style={{ gap: 8 }}>

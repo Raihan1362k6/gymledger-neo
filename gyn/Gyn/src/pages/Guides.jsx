@@ -334,9 +334,9 @@ export default function Guides() {
 
           <div className="card card--pad">
             <div className="card__title">GymLedger Neo</div>
-            <div className="tiny dim mt-1">Everything from the reference app, rebuilt with a neon-dark UI and a 3D cursor. Demo data lives in your browser.</div>
+            <div className="tiny dim mt-1">Everything from the reference app, rebuilt with a neon-dark UI and a 3D cursor. Your gym data lives in your browser.</div>
             <div className="row mt-2" style={{ gap: 6 }}>
-              <span className="badge badge--green">Local demo</span>
+              <span className="badge badge--green">Local data</span>
               <span className="badge badge--gray">No server</span>
             </div>
           </div>

@@ -9,8 +9,8 @@ export function Closing() {
           <h2>Closing time. The books are already done.</h2>
           <div>
             <p>
-              Your workspace opens with a demo gym inside, so you can try
-              everything before you add your first member. No card needed.
+              Your workspace opens after the admin approves your gym. It
+              starts empty, ready for your first member. No card needed.
             </p>
             <div className="actions">
               <a className="button button-primary" href={links.signUp}>
