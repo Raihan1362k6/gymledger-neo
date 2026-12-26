@@ -11,6 +11,7 @@ import {
   Lock,
   LogOut,
   Mail,
+  QrCode,
   RefreshCw,
   Search,
   ShieldCheck,
@@ -173,6 +174,23 @@ export default function Admin() {
     setDetailFor(null)
     setDetail(null)
     setDetailError('')
+  }
+
+  const onQrFile = (e) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    if (!file.type.startsWith('image/')) {
+      toast('Choose an image file.', 'error')
+      return
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      toast('Image is too big. Use an image under 2 MB.', 'error')
+      return
+    }
+    const reader = new FileReader()
+    reader.onload = () => setPlatform((p) => ({ ...(p || {}), admin_qr: String(reader.result || '') }))
+    reader.readAsDataURL(file)
+    e.target.value = ''
   }
 
   const detailPlanName = (id) => (detail?.plans || []).find((p) => p.id === id)?.name || '—'
@@ -605,9 +623,44 @@ export default function Admin() {
               </div>
               <div className="form-grid" style={{ marginTop: 16 }}>
                 <Field label="Admin UPI ID"><input className="input" value={platform.admin_upi || ''} onChange={(e) => setPlatform({ ...platform, admin_upi: e.target.value })} placeholder="name@bank" /></Field>
-                <Field label="Admin QR image URL"><input className="input" value={platform.admin_qr || ''} onChange={(e) => setPlatform({ ...platform, admin_qr: e.target.value })} placeholder="https://..." /></Field>
               </div>
-              {platform.admin_qr && <img src={platform.admin_qr} alt="Admin QR" style={{ maxWidth: 160, marginTop: 10, borderRadius: 10 }} />}
+              <div className="admin-qr">
+                <div className="admin-qr__info">
+                  <div className="card__title" style={{ fontSize: 12 }}>Manual payment QR</div>
+                  <div className="card__sub">Owners scan this QR to pay you. Upload a QR image or paste an image link. Then save.</div>
+                  <label className="btn btn--ghost btn--sm" style={{ marginTop: 10, cursor: 'pointer' }}>
+                    Upload QR image
+                    <input type="file" accept="image/*" style={{ display: 'none' }} onChange={onQrFile} />
+                  </label>
+                  <Field label="Or QR image URL">
+                    <input
+                      className="input"
+                      value={String(platform.admin_qr || '').startsWith('data:') ? '' : (platform.admin_qr || '')}
+                      onChange={(e) => setPlatform({ ...platform, admin_qr: e.target.value })}
+                      placeholder={String(platform.admin_qr || '').startsWith('data:') ? 'Uploaded image is set' : 'https://...'}
+                    />
+                  </Field>
+                </div>
+                <div className="admin-qr__preview">
+                  {platform.admin_qr ? (
+                    <>
+                      <img src={platform.admin_qr} alt="Manual payment QR" />
+                      <button
+                        type="button"
+                        className="btn btn--ghost btn--sm"
+                        onClick={() => setPlatform({ ...platform, admin_qr: '' })}
+                      >
+                        Remove QR
+                      </button>
+                    </>
+                  ) : (
+                    <div className="admin-qr__empty">
+                      <QrCode />
+                      <span>No QR image</span>
+                    </div>
+                  )}
+                </div>
+              </div>
               <div className="row mt-3">
                 <button className="btn btn--primary" disabled={savingPlatform} onClick={async () => {
                   setSavingPlatform(true)
