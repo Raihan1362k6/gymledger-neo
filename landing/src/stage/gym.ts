@@ -22,7 +22,7 @@ const RUBBER = "#171d1e";
 const STEEL = "#cdd6d3";
 const OAK = "#b78a5c";
 const GREEN = "#0f7d53";
-const MINT = "#3dffa2";
+const MINT = "#3b82f6";
 const STONE = "#e8ece2";
 
 const quarter = Math.PI / 2;

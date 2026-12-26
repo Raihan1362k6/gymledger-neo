@@ -221,7 +221,7 @@ export async function createStage(host: HTMLElement, options: Options) {
     far: 36,
   });
   const sky = new HemisphereLight("#e9fff5", "#1b2a24", 0.55);
-  const deskGlow = new PointLight("#3dffa2", 2.4, 4.5, 1.7);
+  const deskGlow = new PointLight("#3b82f6", 2.4, 4.5, 1.7);
   deskGlow.position.set(3.75, 1.55, -0.35);
   // Soft front light, so faces and the receipt are readable against the key.
   const fill = new DirectionalLight("#eafff6", 0.9);

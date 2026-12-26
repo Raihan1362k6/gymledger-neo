@@ -1962,8 +1962,8 @@
   height: 32px;
   flex: none;
   border-radius: 9px;
-  background: linear-gradient(135deg, var(--accent), #10c97b);
-  color: #03150d;
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  color: #ffffff;
   font-size: 14px;
   font-weight: 800;
   letter-spacing: -0.05em;
@@ -2334,8 +2334,8 @@
   left: 24px;
   padding: 4px 10px;
   border-radius: 99px;
-  background: linear-gradient(90deg, var(--accent), var(--blue));
-  color: #04120c;
+  background: linear-gradient(90deg, var(--accent), var(--accent-2));
+  color: #ffffff;
   font-size: 9px;
   font-weight: 700;
   letter-spacing: 0.08em;

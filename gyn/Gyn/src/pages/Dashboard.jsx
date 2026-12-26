@@ -63,7 +63,7 @@ export default function Dashboard() {
     .map((p, i) => ({
       label: p.name,
       value: members.filter((m) => m.planId === p.id).length,
-      color: p.color || ['#3dffa2', '#4fa8ff', '#c39bff', '#ffc95c'][i % 4],
+      color: p.color || ['#3b82f6', '#38bdf8', '#8b5cf6', '#f59e0b'][i % 4],
     }))
     .filter((p) => p.value > 0)
 

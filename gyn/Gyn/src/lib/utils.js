@@ -128,8 +128,8 @@ export const initials = (name = '') =>
     .toUpperCase()
 
 const avatarPalette = [
-  ['#3dffa2', '#0e8f5b'],
-  ['#4fa8ff', '#1a56b8'],
+  ['#3b82f6', '#1d4ed8'],
+  ['#38bdf8', '#0369a1'],
   ['#c084fc', '#7421b8'],
   ['#fbbf24', '#b45309'],
   ['#fb7185', '#9f1239'],

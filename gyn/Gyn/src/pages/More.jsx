@@ -98,10 +98,10 @@ export default function More() {
           </div>
           <div className="theme-swatches mt-2">
             {[
-              ['green', 'Neon green', '#3dffa2'],
-              ['blue', 'Electric blue', '#54a6ff'],
-              ['violet', 'Ultra violet', '#b98cff'],
-              ['amber', 'Solar amber', '#ffcf6b'],
+              ['green', 'Classic blue', '#3b82f6'],
+              ['blue', 'Sky blue', '#38bdf8'],
+              ['violet', 'Violet', '#8b5cf6'],
+              ['amber', 'Amber', '#f59e0b'],
             ].map(([id, label, color]) => (
               <button
                 key={id}

@@ -620,7 +620,7 @@ export function StoreProvider({ children }) {
         commit({ ...current, plans: current.plans.map((p) => (p.id === plan.id ? { ...p, ...plan } : p)) })
         toast('Plan updated')
       } else {
-        commit({ ...current, plans: [...current.plans, { ...plan, id: uid('p'), color: plan.color || '#3dffa2' }] })
+        commit({ ...current, plans: [...current.plans, { ...plan, id: uid('p'), color: plan.color || '#3b82f6' }] })
         toast('New plan created')
       }
     },

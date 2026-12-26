@@ -20,10 +20,10 @@ import { Badge, Field, PageHead } from '../components/ui'
 import { cx, daysLeft, fmtDate, fmtShortDate, money } from '../lib/utils'
 
 const THEMES = [
-  { id: 'green', label: 'Neon green', color: '#3dffa2' },
-  { id: 'blue', label: 'Electric blue', color: '#54a6ff' },
-  { id: 'violet', label: 'Ultra violet', color: '#b98cff' },
-  { id: 'amber', label: 'Solar amber', color: '#ffcf6b' },
+  { id: 'green', label: 'Classic blue', color: '#3b82f6' },
+  { id: 'blue', label: 'Sky blue', color: '#38bdf8' },
+  { id: 'violet', label: 'Violet', color: '#8b5cf6' },
+  { id: 'amber', label: 'Amber', color: '#f59e0b' },
 ]
 
 const NAV = [

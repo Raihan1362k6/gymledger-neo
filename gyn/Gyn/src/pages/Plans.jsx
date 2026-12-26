@@ -7,7 +7,7 @@ import { Badge, Empty, Field, Modal, PageHead, Tilt } from '../components/ui'
 import { Donut } from '../components/charts'
 import { cx, money, statusOf } from '../lib/utils'
 
-const COLORS = ['#3dffa2', '#4fa8ff', '#c39bff', '#ffc95c', '#ff7182', '#22d3ee']
+const COLORS = ['#3b82f6', '#38bdf8', '#8b5cf6', '#f59e0b', '#ef4444', '#14b8a6']
 
 export default function Plans() {
   const store = useStore()
@@ -25,7 +25,7 @@ export default function Plans() {
         if (!alive) return
         if (Array.isArray(r.plans) && r.plans.length) {
           syncingRef.current = true
-          store.setPlans(r.plans.map((p) => ({ id: p.id, name: p.name, months: Number(p.months) || 1, price: Number(p.price) || 0, note: p.note || '', color: p.color || '#3dffa2', active: p.active !== false })))
+          store.setPlans(r.plans.map((p) => ({ id: p.id, name: p.name, months: Number(p.months) || 1, price: Number(p.price) || 0, note: p.note || '', color: p.color || '#3b82f6', active: p.active !== false })))
           syncingRef.current = false
         }
         loadedRef.current = true

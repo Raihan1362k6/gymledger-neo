@@ -76,7 +76,7 @@ export class Cast {
   private readonly karan = new Color();
   private readonly iron = new Color("#101617");
   private readonly laneRed = new Color("#ff4d5e");
-  private readonly laneGreen = new Color("#3dffa2");
+  private readonly laneGreen = new Color("#3b82f6");
   private readonly still = new Puppet(this.crowd);
   private readonly pace = { karan: 0, arrival: 0 };
   private readonly last = { karan: 0, arrival: 0 };

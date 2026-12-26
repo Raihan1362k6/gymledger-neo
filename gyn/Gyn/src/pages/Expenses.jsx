@@ -19,7 +19,7 @@ import { AreaChart, Donut } from '../components/charts'
 import { cx, downloadFile, fmtDate, iso, money, monthKey, toCSV } from '../lib/utils'
 
 const CATEGORIES = ['Rent', 'Payroll', 'Utilities', 'Maintenance', 'Equipment', 'Marketing', 'Other']
-const COLORS = ['#3dffa2', '#4fa8ff', '#c39bff', '#ffc95c', '#ff7182', '#22d3ee', '#93a7a2']
+const COLORS = ['#3b82f6', '#38bdf8', '#8b5cf6', '#f59e0b', '#ef4444', '#14b8a6', '#94a3b8']
 
 export default function Expenses() {
   const store = useStore()
