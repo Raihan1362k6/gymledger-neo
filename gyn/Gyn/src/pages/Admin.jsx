@@ -22,7 +22,7 @@ import {
 } from 'lucide-react'
 import { useStore } from '../store'
 import { gymApi } from '../lib/api'
-import { Badge, Field } from '../components/ui'
+import { Badge, Field, Modal } from '../components/ui'
 import { fmtDate, money } from '../lib/utils'
 
 const ROLE_VIEWS = [
@@ -65,6 +65,10 @@ export default function Admin() {
   const [ownerFilter, setOwnerFilter] = useState('all')
   const [paymentFilter, setPaymentFilter] = useState('all')
   const [working, setWorking] = useState('')
+  const [detailFor, setDetailFor] = useState(null)
+  const [detail, setDetail] = useState(null)
+  const [detailLoading, setDetailLoading] = useState(false)
+  const [detailError, setDetailError] = useState('')
   const isAdmin = auth?.role === 'admin'
 
   const loadBilling = useCallback(async () => {
@@ -149,6 +153,30 @@ export default function Admin() {
   }, [ownerPayments, paymentFilter])
 
   const pendingPayments = ownerPayments.filter((p) => p.status === 'pending')
+
+  const openGymDetail = async (o) => {
+    setDetailFor(o)
+    setDetail(null)
+    setDetailError('')
+    setDetailLoading(true)
+    try {
+      const r = await gymApi('gym-detail', { method: 'POST', body: { owner_id: o.id } })
+      setDetail(r)
+    } catch (e) {
+      setDetailError(e.message || 'Could not load gym details.')
+    } finally {
+      setDetailLoading(false)
+    }
+  }
+
+  const closeGymDetail = () => {
+    setDetailFor(null)
+    setDetail(null)
+    setDetailError('')
+  }
+
+  const detailPlanName = (id) => (detail?.plans || []).find((p) => p.id === id)?.name || '—'
+  const detailMemberName = (id) => (detail?.members || []).find((m) => m.id === id)?.name || '—'
 
   const runOwnerAction = async (key, fn) => {
     setWorking(key)
@@ -365,6 +393,13 @@ export default function Admin() {
                     </div>
                   </div>
                   <div className="admin-owner__actions">
+                    <button
+                      className="btn btn--ghost btn--sm"
+                      type="button"
+                      onClick={() => openGymDetail(o)}
+                    >
+                      View details
+                    </button>
                     <select
                       className="input"
                       value={grantPlan[o.id] || plan}
@@ -607,6 +642,115 @@ export default function Admin() {
           ))}
         </div>
       </div>
+
+      <Modal
+        open={Boolean(detailFor)}
+        onClose={closeGymDetail}
+        size="wide"
+        title={detailFor?.gymName || 'Gym details'}
+        sub={detailFor?.email || ''}
+      >
+        {detailLoading && <div className="tiny dim">Loading gym details…</div>}
+        {detailError && <div className="auth__error" role="alert">{detailError}</div>}
+        {detail && (
+          <div className="admin-detail">
+            <section className="admin-detail__section">
+              <div className="admin-detail__title"><ShieldCheck /> Owner details</div>
+              <div className="admin-detail__grid">
+                <div><span>Owner name</span><b>{detail.owner?.name || detailFor?.name || '—'}</b></div>
+                <div><span>Email</span><b>{detail.owner?.email || detailFor?.email || '—'}</b></div>
+                <div><span>Gym name</span><b>{detail.owner?.gymName || detail.gym?.gym_name || detailFor?.gymName || '—'}</b></div>
+                <div><span>Plan</span><b>{detail.owner?.plan || detailFor?.plan || '—'}</b></div>
+                <div><span>Paid until</span><b>{detail.owner?.paidUntil || detail.gym?.paid_until || 'Not paid'}</b></div>
+                <div><span>Gym code</span><b className="mono">{detail.gym?.join_code || detailFor?.joinCode || '—'}</b></div>
+                <div><span>Status</span><b>{detail.owner?.approved ? 'Approved' : 'Pending'}</b></div>
+                <div><span>Joined</span><b>{detail.owner?.createdAt ? String(detail.owner.createdAt).slice(0, 10) : '—'}</b></div>
+              </div>
+            </section>
+
+            <section className="admin-detail__section">
+              <div className="admin-detail__title"><Dumbbell /> Trainers ({detail.trainers?.length || 0})</div>
+              {(detail.trainers || []).length === 0 && <div className="tiny dim">No trainers linked to this gym yet.</div>}
+              {(detail.trainers || []).map((t) => (
+                <div className="admin-detail__row" key={t.id}>
+                  <div>
+                    <b>{t.name || 'Trainer'}</b>
+                    <span>{t.email || '—'}</span>
+                  </div>
+                  <div className="admin-detail__row-meta">
+                    <span>Joined {t.createdAt ? String(t.createdAt).slice(0, 10) : '—'}</span>
+                    {t.lastSignIn && <span>Last login {String(t.lastSignIn).slice(0, 10)}</span>}
+                  </div>
+                </div>
+              ))}
+            </section>
+
+            <section className="admin-detail__section">
+              <div className="admin-detail__title"><Users /> Members ({detail.members?.length || 0})</div>
+              {(detail.members || []).length === 0 && <div className="tiny dim">No members in this gym yet.</div>}
+              {(detail.members || []).map((m) => (
+                <div className="admin-detail__row" key={m.id}>
+                  <div>
+                    <b>{m.name || 'Member'}</b>
+                    <span>{m.email || '—'}{m.phone ? ` · ${m.phone}` : ''}</span>
+                  </div>
+                  <div className="admin-detail__row-meta">
+                    <span>Plan: {detailPlanName(m.plan_id)}</span>
+                    <span>Status: {m.status || 'active'}</span>
+                    <span>Expiry: {m.expiry ? String(m.expiry).slice(0, 10) : '—'}</span>
+                    <span>Dues: {money(m.dues || 0)}</span>
+                  </div>
+                </div>
+              ))}
+            </section>
+
+            <section className="admin-detail__section">
+              <div className="admin-detail__title"><Wallet /> Membership plans ({detail.plans?.length || 0})</div>
+              {(detail.plans || []).length === 0 && <div className="tiny dim">No plans added yet.</div>}
+              {(detail.plans || []).map((p) => (
+                <div className="admin-detail__row" key={p.id}>
+                  <div><b>{p.name}</b><span>{p.months} month{p.months > 1 ? 's' : ''}</span></div>
+                  <div className="admin-detail__row-meta"><span>{money(p.price)}</span><span>{p.active === false ? 'Paused' : 'Active'}</span></div>
+                </div>
+              ))}
+            </section>
+
+            <section className="admin-detail__section">
+              <div className="admin-detail__title"><Wallet /> Website payments ({detail.workspacePayments?.length || 0})</div>
+              {(detail.workspacePayments || []).length === 0 && <div className="tiny dim">No website payments yet.</div>}
+              {(detail.workspacePayments || []).map((p) => (
+                <div className="admin-detail__row" key={p.id}>
+                  <div>
+                    <b>{money(p.amount)} · {p.plan || 'yearly'} plan</b>
+                    <span>Txn: {p.txn_id || '—'} · {p.created_at ? String(p.created_at).slice(0, 10) : '—'}</span>
+                  </div>
+                  <div className="admin-detail__row-meta">
+                    <Badge tone={p.status === 'approved' ? 'green' : p.status === 'rejected' ? 'red' : 'amber'}>{p.status}</Badge>
+                    {p.period_end && <span>Valid to {String(p.period_end).slice(0, 10)}</span>}
+                  </div>
+                </div>
+              ))}
+            </section>
+
+            <section className="admin-detail__section">
+              <div className="admin-detail__title"><Wallet /> Member payments ({detail.memberPayments?.length || 0})</div>
+              {(detail.memberPayments || []).length === 0 && <div className="tiny dim">No member payments yet.</div>}
+              {(detail.memberPayments || []).map((p) => (
+                <div className="admin-detail__row" key={p.id}>
+                  <div>
+                    <b>{money(p.amount)} · {detailMemberName(p.member_id)}</b>
+                    <span>Txn: {p.txn_id || '—'} · {p.created_at ? String(p.created_at).slice(0, 10) : '—'}{p.receipt_no ? ` · ${p.receipt_no}` : ''}</span>
+                  </div>
+                  <div className="admin-detail__row-meta">
+                    <Badge tone={p.status === 'approved' ? 'green' : p.status === 'rejected' ? 'red' : 'amber'}>{p.status}</Badge>
+                    <span>{detailPlanName(p.plan_id)}</span>
+                  </div>
+                </div>
+              ))}
+            </section>
+          </div>
+        )}
+      </Modal>
     </div>
   )
 }

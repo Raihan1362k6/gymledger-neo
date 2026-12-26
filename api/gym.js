@@ -526,6 +526,55 @@ module.exports = async (req, res) => {
       return
     }
 
+    // --- Full details of one gym (admin) ---
+    if (req.method === 'POST' && action === 'gym-detail') {
+      if (!isAdmin(caller)) { res.status(403).json({ error: 'Only admin.' }); return }
+      const ownerId = String(body.owner_id || '').trim()
+      if (!ownerId) { res.status(400).json({ error: 'Send the owner id.' }); return }
+      const enc = encodeURIComponent(ownerId)
+      const [wsRes, users, plansRes, membersRes, mpRes, wpRes] = await Promise.all([
+        jsonFetch(`${SUPABASE_URL}/rest/v1/workspaces?id=eq.${enc}&select=*`, { headers: authHeaders() }),
+        listAllUsersGym(),
+        jsonFetch(`${SUPABASE_URL}/rest/v1/membership_plans?workspace_id=eq.${enc}&order=sort.asc`, { headers: authHeaders() }),
+        jsonFetch(`${SUPABASE_URL}/rest/v1/gym_members?workspace_id=eq.${enc}&order=created_at.desc`, { headers: authHeaders() }),
+        jsonFetch(`${SUPABASE_URL}/rest/v1/member_payments?workspace_id=eq.${enc}&order=created_at.desc`, { headers: authHeaders() }),
+        jsonFetch(`${SUPABASE_URL}/rest/v1/workspace_payments?workspace_id=eq.${enc}&order=created_at.desc`, { headers: authHeaders() }),
+      ])
+      const ws = wsRes.ok && Array.isArray(wsRes.data) && wsRes.data.length ? wsRes.data[0] : null
+      const ownerUser = users.find((u) => u.id === ownerId) || null
+      const owner = ownerUser ? {
+        id: ownerUser.id,
+        email: ownerUser.email || '',
+        name: ownerUser.user_metadata?.name || '',
+        gymName: ownerUser.user_metadata?.gym_name || ws?.gym_name || '',
+        createdAt: ownerUser.created_at || '',
+        approved: ownerUser.app_metadata?.workspace_approved === true,
+        plan: ownerUser.app_metadata?.workspace_plan || ownerUser.user_metadata?.workspace_plan || ws?.plan || 'yearly',
+        paidUntil: ownerUser.app_metadata?.workspace_paid_until || ws?.paid_until || null,
+      } : null
+      const trainers = users
+        .filter((u) => roleOf(u) === 'trainer' && u.app_metadata?.gym_id === ownerId)
+        .map((u) => ({
+          id: u.id,
+          name: u.user_metadata?.name || '',
+          email: u.email || '',
+          createdAt: u.created_at || '',
+          lastSignIn: u.last_sign_in_at || '',
+          gymName: u.app_metadata?.gym_name || '',
+        }))
+      res.status(200).json({
+        ok: true,
+        gym: ws,
+        owner,
+        trainers,
+        plans: plansRes.ok ? (plansRes.data || []) : [],
+        members: membersRes.ok ? (membersRes.data || []) : [],
+        memberPayments: mpRes.ok ? (mpRes.data || []) : [],
+        workspacePayments: wpRes.ok ? (wpRes.data || []) : [],
+      })
+      return
+    }
+
     if (req.method === 'POST' && action === 'owner-grant') {
       if (!isAdmin(caller)) { res.status(403).json({ error: 'Only admin.' }); return }
       const ownerId = String(body.owner_id || '')

@@ -3236,3 +3236,107 @@ textarea.input:focus {
     flex: 1;
   }
 }
+/* Admin gym details modal */
+.admin-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.admin-detail__section {
+  padding: 14px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.02);
+}
+.admin-detail__title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  margin-bottom: 10px;
+}
+.admin-detail__title svg {
+  width: 14px;
+  height: 14px;
+  color: var(--accent);
+}
+.admin-detail__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.admin-detail__grid > div {
+  min-width: 0;
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.04);
+}
+.admin-detail__grid span {
+  display: block;
+  font-size: 8.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted-2);
+  margin-bottom: 2px;
+}
+.admin-detail__grid b {
+  display: block;
+  font-size: 11.5px;
+  font-weight: 550;
+  word-break: break-word;
+}
+.admin-detail__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 9px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.04);
+  background: rgba(0, 0, 0, 0.16);
+  margin-top: 6px;
+}
+.admin-detail__row > div:first-child {
+  min-width: 0;
+  flex: 1 1 180px;
+}
+.admin-detail__row b {
+  display: block;
+  font-size: 11.5px;
+  font-weight: 600;
+  word-break: break-word;
+}
+.admin-detail__row span {
+  display: block;
+  font-size: 10px;
+  color: var(--muted);
+  word-break: break-word;
+}
+.admin-detail__row-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  font-size: 9.5px;
+  color: var(--muted-2);
+}
+.admin-detail__row-meta span {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 99px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.02);
+  color: var(--muted);
+  font-size: 9px;
+}
+@media (max-width: 520px) {
+  .admin-detail__grid {
+    grid-template-columns: 1fr;
+  }
+}
