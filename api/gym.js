@@ -182,6 +182,18 @@ module.exports = async (req, res) => {
       return
     }
 
+    // --- Public list of active gyms (members and trainers pick their gym at login) ---
+    if (req.method === 'GET' && action === 'gyms') {
+      const { ok, data } = await jsonFetch(`${SUPABASE_URL}/rest/v1/workspaces?select=id,gym_name,paid_until&order=gym_name.asc`, { headers: authHeaders() })
+      if (!ok) { res.status(500).json({ error: 'Could not load gyms.' }); return }
+      const today = new Date().toISOString().slice(0, 10)
+      const gyms = (Array.isArray(data) ? data : [])
+        .filter((w) => w.gym_name && w.paid_until && w.paid_until >= today)
+        .map((w) => ({ id: w.id, name: w.gym_name }))
+      res.status(200).json({ ok: true, gyms })
+      return
+    }
+
     // --- Workspace (owner's own, or member's linked) ---
     if (req.method === 'GET' && action === 'workspace') {
       if (!caller) { res.status(401).json({ error: 'Sign in first.' }); return }
@@ -251,16 +263,47 @@ module.exports = async (req, res) => {
       return
     }
 
-    // --- Member joins a gym by code ---
+    // --- Member or trainer joins a gym (by id from login, or by code) ---
     if (req.method === 'POST' && action === 'join') {
       if (!caller) { res.status(401).json({ error: 'Sign in first.' }); return }
-      if (roleOf(caller) !== 'member') { res.status(403).json({ error: 'Only member accounts can join a gym.' }); return }
+      const role = roleOf(caller)
+      if (role !== 'member' && role !== 'trainer') {
+        res.status(403).json({ error: 'Only member or trainer accounts can join a gym.' }); return
+      }
+      const workspaceId = String(body.workspace_id || '').trim()
       const code = String(body.join_code || '').trim().toUpperCase()
-      if (!code) { res.status(400).json({ error: 'Enter the gym code.' }); return }
-      const { ok, data } = await jsonFetch(`${SUPABASE_URL}/rest/v1/workspaces?join_code=eq.${encodeURIComponent(code)}&select=*`, { headers: authHeaders() })
-      if (!ok || !Array.isArray(data) || !data.length) { res.status(404).json({ error: 'Gym code not found.' }); return }
-      const ws = data[0]
-      // upsert member row
+      let ws = null
+      if (workspaceId) {
+        const r = await jsonFetch(`${SUPABASE_URL}/rest/v1/workspaces?id=eq.${encodeURIComponent(workspaceId)}&select=*`, { headers: authHeaders() })
+        if (r.ok && Array.isArray(r.data) && r.data.length) ws = r.data[0]
+      } else if (code) {
+        const r = await jsonFetch(`${SUPABASE_URL}/rest/v1/workspaces?join_code=eq.${encodeURIComponent(code)}&select=*`, { headers: authHeaders() })
+        if (r.ok && Array.isArray(r.data) && r.data.length) ws = r.data[0]
+      } else {
+        res.status(400).json({ error: 'Select your gym.' }); return
+      }
+      if (!ws) { res.status(404).json({ error: 'Gym not found.' }); return }
+      const today = new Date().toISOString().slice(0, 10)
+      if (!ws.paid_until || ws.paid_until < today) {
+        res.status(403).json({ error: 'This gym is not active right now.' }); return
+      }
+      // Save the chosen gym on the account so it stays linked.
+      const found = await jsonFetch(`${SUPABASE_URL}/auth/v1/admin/users/${encodeURIComponent(caller.id)}`, { headers: authHeaders() })
+      const fresh = found.ok ? found.data : null
+      if (fresh) {
+        await jsonFetch(`${SUPABASE_URL}/auth/v1/admin/users/${encodeURIComponent(caller.id)}`, {
+          method: 'PUT',
+          headers: { ...authHeaders(), 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            app_metadata: { ...(fresh.app_metadata || {}), gym_id: ws.id, gym_name: ws.gym_name },
+          }),
+        })
+      }
+      if (role === 'trainer') {
+        res.status(200).json({ ok: true, workspace: ws, member: null })
+        return
+      }
+      // Upsert the member row for this gym.
       const existing = await linkedMember(caller)
       if (existing) {
         const r = await dbUpdate('gym_members', `id=eq.${encodeURIComponent(existing.id)}`, {

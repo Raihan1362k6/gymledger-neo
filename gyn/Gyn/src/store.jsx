@@ -121,7 +121,7 @@ export function StoreProvider({ children }) {
 
   // ---------- auth ----------
   const openWorkspace = useCallback(
-    (user, pickedRole) => {
+    (user, pickedRole, chosenGym = null) => {
       const meta = user.user_metadata || {}
       // Admin is kept in app_metadata. Users cannot change that field themselves.
       const isAdmin = user.app_metadata?.role === 'admin'
@@ -184,6 +184,9 @@ export function StoreProvider({ children }) {
           linkedStaff = trainer.id
         }
       }
+      if (chosenGym && (role === 'member' || role === 'trainer')) {
+        ws.gym = { ...ws.gym, name: chosenGym.name || ws.gym.name }
+      }
       const paidUntil = user.app_metadata?.workspace_paid_until || user.user_metadata?.workspace_paid_until || null
       ws.auth = {
         authed: true,
@@ -197,6 +200,8 @@ export function StoreProvider({ children }) {
         paid: Boolean(paidUntil && paidUntil >= iso()),
         app_metadata: user.app_metadata || {},
         user_metadata: user.user_metadata || {},
+        gymId: chosenGym?.id || user.app_metadata?.gym_id || null,
+        gymName: chosenGym?.name || user.app_metadata?.gym_name || ws.gym.name || '',
       }
       commit(ws)
       return role
@@ -206,7 +211,7 @@ export function StoreProvider({ children }) {
 
   // Real sign in with email and password (Supabase Auth).
   const login = useCallback(
-    async (email, password, pickedRole = 'owner') => {
+    async (email, password, pickedRole = 'owner', chosenGym = null) => {
       if (!supabase) return { ok: false, message: 'The login service is not connected yet.' }
       const { data, error } = await supabase.auth.signInWithPassword({ email, password })
       if (error) return { ok: false, message: authError(error.message) }
@@ -219,7 +224,20 @@ export function StoreProvider({ children }) {
         }
         return { ok: false, pendingApproval: true, message: PENDING_APPROVAL }
       }
-      openWorkspace(data.user, pickedRole)
+      // Members and trainers must pick their gym at login.
+      if (role === 'member' || role === 'trainer') {
+        if (!chosenGym?.id) {
+          try { await supabase.auth.signOut() } catch { /* ignore */ }
+          return { ok: false, message: 'Select your gym first.' }
+        }
+        try {
+          await gymApi('join', { method: 'POST', body: { workspace_id: chosenGym.id } })
+        } catch (err) {
+          try { await supabase.auth.signOut() } catch { /* ignore */ }
+          return { ok: false, message: err.message || 'Could not join this gym.' }
+        }
+      }
+      openWorkspace(data.user, pickedRole, chosenGym)
       toast(
         role === 'member'
           ? 'Welcome back. Your membership is ready.'

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import {
   ArrowRight,
@@ -40,6 +40,10 @@ export default function Auth() {
   const navigate = useNavigate()
   const register = location.pathname === '/register'
   const [loginType, setLoginType] = useState('owner')
+  const [gyms, setGyms] = useState([])
+  const [gymId, setGymId] = useState(() => {
+    try { return localStorage.getItem('barbellio_selected_gym') || '' } catch { return '' }
+  })
   const [signupRole, setSignupRole] = useState('owner')
   const [name, setName] = useState('')
   const [gymName, setGymName] = useState('')
@@ -51,10 +55,26 @@ export default function Auth() {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
 
+  useEffect(() => {
+    let alive = true
+    fetch('/api/gym?action=gyms')
+      .then((r) => r.json())
+      .then((d) => { if (alive) setGyms(Array.isArray(d?.gyms) ? d.gyms : []) })
+      .catch(() => { if (alive) setGyms([]) })
+    return () => { alive = false }
+  }, [])
+
+  const needsGym = !register && loginType !== 'owner'
+  const chosenGym = gyms.find((g) => g.id === gymId) || null
+
   const submit = async (e) => {
     e.preventDefault()
     setError('')
     setNotice('')
+    if (needsGym && !chosenGym) {
+      setError('Select your gym first.')
+      return
+    }
     if (!email.trim() || !email.includes('@')) {
       setError('Enter a valid email address.')
       return
@@ -79,7 +99,7 @@ export default function Auth() {
           role: signupRole,
           plan: signupRole === 'owner' ? plan : 'yearly',
         })
-      : await login(email.trim(), password, loginType)
+      : await login(email.trim(), password, loginType, needsGym ? chosenGym : null)
     setBusy(false)
     if (result.ok && !result.pending) {
       if (register) {
@@ -337,6 +357,31 @@ export default function Auth() {
                   </>
                 )}
               </>
+            )}
+            {needsGym && (
+              <Field label="Select your gym" hint="Choose the gym you belong to.">
+                <div className="input-icon">
+                  <Building2 />
+                  <select
+                    className="input"
+                    value={gymId}
+                    onChange={(e) => {
+                      setGymId(e.target.value)
+                      try { localStorage.setItem('barbellio_selected_gym', e.target.value) } catch { /* ignore */ }
+                    }}
+                  >
+                    <option value="">Choose a gym…</option>
+                    {gyms.map((g) => (
+                      <option key={g.id} value={g.id}>{g.name}</option>
+                    ))}
+                  </select>
+                </div>
+                {gyms.length === 0 && (
+                  <div className="tiny dim" style={{ marginTop: 6 }}>
+                    No active gyms yet. Ask your gym owner to register the gym.
+                  </div>
+                )}
+              </Field>
             )}
             <Field label="Email">
               <div className="input-icon">
