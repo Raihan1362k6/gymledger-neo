@@ -27,7 +27,7 @@ import { Badge, Field, Modal } from '../components/ui'
 import { fmtDate, money } from '../lib/utils'
 
 const ROLE_VIEWS = [
-  { to: '/member', title: 'Member View', sub: 'Open the member portal', icon: User },
+  { to: '/member', title: 'Member View', sub: 'View members of every gym', icon: User },
   { to: '/trainer', title: 'Trainer View', sub: 'Open the trainer portal', icon: Dumbbell },
   { to: '/dashboard', title: 'Gym Owner View', sub: 'Open the full gym app', icon: LayoutDashboard },
 ]

@@ -22,6 +22,7 @@ import Auth from './pages/Auth'
 import CreateWorkspace from './pages/CreateWorkspace'
 import Admin from './pages/Admin'
 import MemberPortal from './pages/MemberPortal'
+import AdminMemberView from './pages/AdminMemberView'
 import TrainerPortal from './pages/TrainerPortal'
 
 function ScrollToTop() {
@@ -71,6 +72,11 @@ function RequireRole({ role, children }) {
   return <Navigate to={homeFor(auth.role)} replace />
 }
 
+function MemberArea() {
+  const { auth } = useStore()
+  return auth?.role === 'admin' ? <AdminMemberView /> : <MemberPortal />
+}
+
 function Router() {
   return (
     <>
@@ -87,7 +93,7 @@ function Router() {
           path="/member"
           element={
             <RequireRole role="member">
-              <MemberPortal />
+              <MemberArea />
             </RequireRole>
           }
         />

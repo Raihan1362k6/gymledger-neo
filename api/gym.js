@@ -535,6 +535,39 @@ module.exports = async (req, res) => {
       return
     }
 
+    // --- All members of every gym (admin only) ---
+    if (req.method === 'GET' && action === 'all-members') {
+      if (!isAdmin(caller)) { res.status(403).json({ error: 'Only admin.' }); return }
+      const [wsRes, memRes, planRes] = await Promise.all([
+        jsonFetch(`${SUPABASE_URL}/rest/v1/workspaces?select=id,gym_name&order=gym_name.asc`, { headers: authHeaders() }),
+        jsonFetch(`${SUPABASE_URL}/rest/v1/gym_members?select=*&order=created_at.desc`, { headers: authHeaders() }),
+        jsonFetch(`${SUPABASE_URL}/rest/v1/membership_plans?select=id,name&order=name.asc`, { headers: authHeaders() }),
+      ])
+      if (!memRes.ok) { res.status(500).json({ error: 'Could not load members.' }); return }
+      const gymMap = {}
+      for (const w of (wsRes.ok && Array.isArray(wsRes.data) ? wsRes.data : [])) gymMap[w.id] = w.gym_name || ''
+      const planMap = {}
+      for (const p of (planRes.ok && Array.isArray(planRes.data) ? planRes.data : [])) planMap[p.id] = p.name || ''
+      const members = (Array.isArray(memRes.data) ? memRes.data : []).map((m) => ({
+        id: m.id,
+        name: m.name || '',
+        email: m.email || '',
+        phone: m.phone || '',
+        status: m.status || 'active',
+        dues: Number(m.dues || 0),
+        expiry: m.expiry || null,
+        created_at: m.created_at || '',
+        gym_id: m.workspace_id || '',
+        gym_name: gymMap[m.workspace_id] || 'Gym',
+        plan_name: planMap[m.plan_id] || '',
+      }))
+      const gyms = (wsRes.ok && Array.isArray(wsRes.data) ? wsRes.data : [])
+        .filter((w) => w.gym_name)
+        .map((w) => ({ id: w.id, name: w.gym_name }))
+      res.status(200).json({ ok: true, members, gyms })
+      return
+    }
+
     // --- Owners list (admin) ---
     if (req.method === 'GET' && action === 'owners') {
       if (!isAdmin(caller)) { res.status(403).json({ error: 'Only admin.' }); return }
