@@ -2706,3 +2706,142 @@
     grid-template-columns: 1fr;
   }
 }
+/* ================= polish effects ================= */
+@keyframes fxFadeUp {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes fxGlowDrift {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(18px, -22px, 0) scale(1.08); }
+}
+@keyframes fxShine {
+  from { transform: translateX(-120%) skewX(-18deg); }
+  to { transform: translateX(220%) skewX(-18deg); }
+}
+@keyframes fxPulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(var(--accent-rgb), 0.35); }
+  50% { box-shadow: 0 0 0 7px rgba(var(--accent-rgb), 0); }
+}
+
+/* Smooth entrances */
+.main-content > * {
+  animation: fxFadeUp 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.auth__card,
+.pricing-card {
+  animation: fxFadeUp 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.price-card {
+  animation: fxFadeUp 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.price-card:nth-child(1) { animation-delay: 0.04s; }
+.price-card:nth-child(2) { animation-delay: 0.12s; }
+.price-card:nth-child(3) { animation-delay: 0.2s; }
+
+/* Soft moving glow on public pages */
+.auth-orb,
+.pricing__glow {
+  animation: float 9s ease-in-out infinite, fxGlowDrift 14s ease-in-out infinite;
+}
+.pricing__glow--b {
+  animation-delay: -4s, -6s;
+}
+
+/* Buttons: lift + shine sweep */
+.btn {
+  position: relative;
+  overflow: hidden;
+  transition: transform 0.16s ease, box-shadow 0.2s ease, background-color 0.2s ease, border-color 0.2s ease;
+}
+.btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+.btn:active:not(:disabled) {
+  transform: translateY(0) scale(0.985);
+}
+.btn--primary::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 45%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.28), transparent);
+  transform: translateX(-120%) skewX(-18deg);
+  pointer-events: none;
+}
+.btn--primary:hover:not(:disabled)::after {
+  animation: fxShine 0.75s ease;
+}
+
+/* Inputs: clear focus ring */
+.input:focus,
+select.input:focus,
+textarea.input:focus {
+  outline: none;
+  border-color: rgba(var(--accent-rgb), 0.7);
+  box-shadow: 0 0 0 3px rgba(var(--accent-rgb), 0.16);
+}
+
+/* Cards: gentle hover response */
+.card,
+.req-item,
+.plan-card,
+.settings-row {
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease, background-color 0.2s ease;
+}
+.card:hover,
+.req-item:hover,
+.plan-card:hover {
+  border-color: rgba(var(--accent-rgb), 0.3);
+}
+.stat:hover,
+.kpi:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-soft);
+}
+
+/* Popular plan badge */
+.price-card--popular:hover {
+  box-shadow: 0 30px 80px rgba(var(--accent-rgb), 0.22);
+}
+.price-card__ribbon {
+  animation: fxPulse 2.6s ease-in-out infinite;
+}
+
+/* Active nav link */
+.nav-link.active {
+  box-shadow: inset 3px 0 0 var(--accent), 0 6px 18px rgba(var(--accent-rgb), 0.08);
+}
+
+/* Pricing plan picker focus */
+.role-view:hover,
+.more-link:hover {
+  transform: translateY(-2px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .main-content > *,
+  .auth__card,
+  .pricing-card,
+  .price-card,
+  .auth-orb,
+  .pricing__glow,
+  .price-card__ribbon {
+    animation: none !important;
+  }
+  .btn,
+  .card,
+  .req-item,
+  .plan-card,
+  .stat,
+  .kpi,
+  .more-link,
+  .role-view {
+    transition: none !important;
+  }
+  .btn--primary::after {
+    display: none;
+  }
+}
