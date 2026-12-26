@@ -12,7 +12,7 @@ const COLORS = ['#3dffa2', '#4fa8ff', '#c39bff', '#ffc95c', '#ff7182', '#22d3ee'
 export default function Plans() {
   const store = useStore()
   const { plans, members, savePlan, deletePlan, payments } = store
-  const isOwner = store.auth?.app_metadata?.role === 'owner' && store.auth?.app_metadata?.workspace_approved === true
+  const isOwner = store.auth?.role === 'owner'
   const syncingRef = useRef(false)
   const loadedRef = useRef(false)
   const navigate = useNavigate()

@@ -176,7 +176,7 @@ function Sidebar({ open, onClose }) {
             <div className="progress">
               <span style={{ width: '72%' }} />
             </div>
-            <button className="btn btn--primary btn--block" onClick={() => navigate('/settings')}>
+            <button className="btn btn--primary btn--block" onClick={() => navigate('/settings?tab=workspace-billing')}>
               Manage billing
             </button>
           </div>
@@ -279,7 +279,7 @@ function UserMenu({ onClose }) {
       <button className="popover__item" onClick={() => go('/settings')}>
         <Settings2 /> Gym settings
       </button>
-      <button className="popover__item" onClick={() => go('/settings?tab=billing')}>
+      <button className="popover__item" onClick={() => go('/settings?tab=workspace-billing')}>
         <CreditCard /> Billing & plan
       </button>
       <button className="popover__item" onClick={() => go('/guides')}>
@@ -375,7 +375,7 @@ function Topbar({ onMenu }) {
 }
 
 function CommandPalette({ onClose }) {
-  const { members, metrics, gym } = useStore()
+  const { members, metrics, gym, auth } = useStore()
   const navigate = useNavigate()
   const [query, setQuery] = useState('')
   const inputRef = useRef(null)
@@ -394,7 +394,7 @@ function CommandPalette({ onClose }) {
   }, [onClose])
 
   const pages = Object.entries(TITLES)
-    .filter(([key]) => key !== 'more')
+    .filter(([key]) => key !== 'more' && (key !== 'admin' || auth?.role === 'admin'))
     .map(([key, [label, sub]]) => ({ type: 'Page', label, sub, path: `/${key === 'dashboard' ? 'dashboard' : key}` }))
 
   const actions = [

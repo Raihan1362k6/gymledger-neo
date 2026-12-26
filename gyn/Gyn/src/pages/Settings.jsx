@@ -58,7 +58,7 @@ export default function Settings() {
   }
 
   const planDays = Math.max(0, daysLeft(gym.planEnds))
-  const isOwner = store.auth?.app_metadata?.role === 'owner' && store.auth?.app_metadata?.workspace_approved === true
+  const isOwner = store.auth?.role === 'owner'
   const [ownerUpi, setOwnerUpi] = useState('')
   const [ownerQr, setOwnerQr] = useState('')
   const [workspace, setWorkspace] = useState(null)
@@ -388,7 +388,7 @@ export default function Settings() {
 {isOwner && tab === 'workspace-billing' && (
                 <div className="card card--pad settings-section">
                     <div className="settings-section__title">Workspace billing (pay the admin)</div>
-                    <div className="settings-section__sub">Price set by the admin: {money(platform?.owner_price || 0)} / {platform?.owner_price_period || 'year'}. Paid until: {workspace?.paid_until || 'not paid'}.</div>
+                    <div className="settings-section__sub">Prices set by admin: Monthly {money(platform?.price_monthly || 0)} · Quarterly {money(platform?.price_quarterly || 0)} · Yearly {money(platform?.price_yearly || 0)}. Paid until: {workspace?.paid_until || 'not paid'}.</div>
                     {platform?.admin_qr && <img src={platform.admin_qr} alt="Admin QR" style={{ maxWidth: 160 }} />}
                     {platform?.admin_upi && <div className="tiny">Admin UPI: {platform.admin_upi}</div>}
                     <Field label="Plan">
@@ -425,18 +425,19 @@ export default function Settings() {
                   </div>
                 )}
 
-              {store.auth?.app_metadata?.role === 'admin' && tab === 'workspace-billing' && (
+              {store.auth?.role === 'admin' && tab === 'workspace-billing' && (
                 <>
                   <div className="card card--pad settings-section">
                     <div className="settings-section__title">Workspace billing price (owners pay you)</div>
                     <div className="settings-section__sub">Set the price owners pay for their gym workspace. Owners see this and pay via QR.</div>
-                    <Field label="Price (INR)"><input className="input" type="number" value={platform?.owner_price ?? ''} onChange={(e) => setPlatform({ ...platform, owner_price: Number(e.target.value) })} /></Field>
-                    <Field label="Period"><select className="input" value={platform?.owner_price_period || 'year'} onChange={(e) => setPlatform({ ...platform, owner_price_period: e.target.value })}><option value="month">Per month</option><option value="year">Per year</option></select></Field>
+                    <Field label="Monthly price (INR)"><input className="input" type="number" value={platform?.price_monthly ?? ''} onChange={(e) => setPlatform({ ...platform, price_monthly: Number(e.target.value) })} /></Field>
+                    <Field label="Quarterly price (INR)"><input className="input" type="number" value={platform?.price_quarterly ?? ''} onChange={(e) => setPlatform({ ...platform, price_quarterly: Number(e.target.value) })} /></Field>
+                    <Field label="Yearly price (INR)"><input className="input" type="number" value={platform?.price_yearly ?? ''} onChange={(e) => setPlatform({ ...platform, price_yearly: Number(e.target.value) })} /></Field>
                     <Field label="Admin UPI ID"><input className="input" value={platform?.admin_upi || ''} onChange={(e) => setPlatform({ ...platform, admin_upi: e.target.value })} placeholder="name@bank" /></Field>
                     <Field label="Admin QR image URL"><input className="input" value={platform?.admin_qr || ''} onChange={(e) => setPlatform({ ...platform, admin_qr: e.target.value })} placeholder="https://..." /></Field>
                     {platform?.admin_qr && <img src={platform.admin_qr} alt="Admin QR" style={{ maxWidth: 160, marginTop: 8 }} />}
                     <div className="row mt-2">
-                      <button className="btn btn--primary" onClick={async () => { try { const r = await gymApi('platform', { method: 'POST', body: { owner_price: platform.owner_price, owner_price_period: platform.owner_price_period, admin_upi: platform.admin_upi, admin_qr: platform.admin_qr } }); setPlatform(r.settings); store.toast('Platform billing saved') } catch (e) { store.toast(e.message, 'error') } }}>Save</button>
+                      <button className="btn btn--primary" onClick={async () => { try { const r = await gymApi('platform', { method: 'POST', body: { price_monthly: platform.price_monthly, price_quarterly: platform.price_quarterly, price_yearly: platform.price_yearly, admin_upi: platform.admin_upi, admin_qr: platform.admin_qr } }); setPlatform(r.settings); store.toast('Platform billing saved') } catch (e) { store.toast(e.message, 'error') } }}>Save</button>
                     </div>
                   </div>
 

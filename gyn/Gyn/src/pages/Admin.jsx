@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import {
   ArrowRight,
   BookOpen,
@@ -212,7 +212,7 @@ export default function Admin() {
           </form>
 
           <div className="auth__foot">
-            <a href="/app/login">← Back to sign in</a>
+            <Link to="/login">← Back to sign in</Link>
           </div>
         </div>
       </div>

@@ -248,7 +248,7 @@ export default function Auth() {
           <p className="auth__sub">
             {register
               ? signupRole === 'owner'
-                ? 'Send your gym details to the admin. Your workspace opens after the admin approves your login.'
+                ? 'Choose a plan first. Then create your account and pay. The admin verifies your payment.'
                 : signupRole === 'trainer'
                   ? 'Create your trainer account and start with your clients.'
                   : 'Create your member account and join your gym.'
@@ -297,6 +297,19 @@ export default function Auth() {
             </div>
           )}
 
+          {register && signupRole === 'owner' && (
+            <div className="auth__card" style={{ padding: 18, textAlign: 'center' }}>
+              <div className="card__title">Choose a plan first</div>
+              <div className="card__sub" style={{ margin: '6px 0 14px' }}>
+                Pick Monthly, Quarterly or Yearly. Then create your account and pay.
+              </div>
+              <Link to="/create-workspace" className="btn btn--primary btn--lg btn--block">
+                Open plan page <ArrowRight />
+              </Link>
+            </div>
+          )}
+
+          {!(register && signupRole === 'owner') && (
           <form className="auth__form" onSubmit={submit}>
             {register && (
               <>
@@ -366,6 +379,7 @@ export default function Auth() {
                   : 'Sign in'} <ArrowRight />
             </button>
           </form>
+          )}
 
           <div className="auth__foot">
             {register ? (

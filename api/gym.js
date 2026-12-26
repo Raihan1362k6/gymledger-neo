@@ -94,7 +94,7 @@ async function ensureWorkspace(owner) {
   const { ok, data } = await jsonFetch(`${SUPABASE_URL}/rest/v1/workspaces?id=eq.${encodeURIComponent(id)}&select=*`, { headers: authHeaders() })
   if (ok && Array.isArray(data) && data.length) return data[0]
   const code = joinCode()
-  const plan = owner.user_metadata?.workspace_plan || owner.app_metadata?.workspace_plan || 'yearly'
+  const plan = owner.app_metadata?.workspace_plan || owner.user_metadata?.workspace_plan || 'yearly'
   const ins = await dbInsert('workspaces', {
     id,
     gym_name: owner.user_metadata?.gym_name || 'My Gym',
@@ -492,9 +492,20 @@ module.exports = async (req, res) => {
       const end = new Date()
       end.setMonth(end.getMonth() + months)
       const paidUntil = end.toISOString().slice(0, 10)
-      await dbUpdate('workspaces', `id=eq.${encodeURIComponent(ownerId)}`, { plan, paid_until: paidUntil, updated_at: new Date().toISOString() })
       const found = await jsonFetch(`${SUPABASE_URL}/auth/v1/admin/users/${encodeURIComponent(ownerId)}`, { headers: authHeaders() })
       const user = found.ok ? found.data : null
+      const upd = await dbUpdate('workspaces', `id=eq.${encodeURIComponent(ownerId)}`, { plan, paid_until: paidUntil, updated_at: new Date().toISOString() })
+      if (!upd.ok || !Array.isArray(upd.data) || !upd.data.length) {
+        await dbInsert('workspaces', {
+          id: ownerId,
+          gym_name: user?.user_metadata?.gym_name || 'My Gym',
+          owner_name: user?.user_metadata?.name || '',
+          owner_email: user?.email || '',
+          join_code: joinCode(),
+          plan,
+          paid_until: paidUntil,
+        })
+      }
       if (user) {
         await jsonFetch(`${SUPABASE_URL}/auth/v1/admin/users/${encodeURIComponent(ownerId)}`, {
           method: 'PUT',
@@ -541,7 +552,12 @@ module.exports = async (req, res) => {
       if (!isAdmin(caller)) { res.status(403).json({ error: 'Only admin.' }); return }
       const ownerId = String(body.owner_id || '')
       if (!ownerId) { res.status(400).json({ error: 'Send the owner id.' }); return }
-      // Remove the workspace (cascades to plans, members, payments).
+      // Remove the workspace and all its data in a safe order.
+      const wsFilter = `workspace_id=eq.${encodeURIComponent(ownerId)}`
+      await dbDelete('member_payments', wsFilter)
+      await dbDelete('gym_members', wsFilter)
+      await dbDelete('membership_plans', wsFilter)
+      await dbDelete('workspace_payments', wsFilter)
       await dbDelete('workspaces', `id=eq.${encodeURIComponent(ownerId)}`)
       // Remove the auth account.
       await jsonFetch(`${SUPABASE_URL}/auth/v1/admin/users/${encodeURIComponent(ownerId)}`, {

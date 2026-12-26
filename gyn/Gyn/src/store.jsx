@@ -195,6 +195,8 @@ export function StoreProvider({ children }) {
         plan: user.user_metadata?.workspace_plan || user.app_metadata?.workspace_plan || 'yearly',
         paidUntil,
         paid: Boolean(paidUntil && paidUntil >= iso()),
+        app_metadata: user.app_metadata || {},
+        user_metadata: user.user_metadata || {},
       }
       commit(ws)
       return role
@@ -316,7 +318,7 @@ export function StoreProvider({ children }) {
   const resetPassword = useCallback(async (email) => {
     if (!supabase) return { ok: false, message: 'The login service is not connected yet.' }
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: `${window.location.origin}/app/login`,
+      redirectTo: `${window.location.origin}${import.meta.env.BASE_URL || '/app/'}login`,
     })
     if (error) return { ok: false, message: authError(error.message) }
     return { ok: true }
