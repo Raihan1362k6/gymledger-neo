@@ -638,17 +638,22 @@ export default function Admin() {
 
         <div className="admin-section-head">
           <div>
-            <div className="admin-section-head__title"><Wallet /> Membership prices</div>
-            <div className="admin-section-head__sub">Set what owners pay for website access.</div>
+            <div className="admin-section-head__title"><Wallet /> Create gym workspace plans</div>
+            <div className="admin-section-head__sub">Set the prices owners pay on the Create gym workspace page.</div>
           </div>
-          <button className="btn btn--ghost btn--sm" type="button" onClick={loadBilling} disabled={savingPlatform}>
-            <RefreshCw /> Refresh
-          </button>
+          <div className="row wrap" style={{ gap: 6 }}>
+            <a className="btn btn--ghost btn--sm" href="/app/create-workspace" target="_blank" rel="noreferrer">
+              <ExternalLink /> Open plan page
+            </a>
+            <button className="btn btn--ghost btn--sm" type="button" onClick={loadBilling} disabled={savingPlatform}>
+              <RefreshCw /> Refresh
+            </button>
+          </div>
         </div>
 
         <div className="card card--pad mb-3">
           <div className="card__title">Website membership prices</div>
-          <div className="card__sub">Owners see these prices on the plan page. You collect payment by UPI QR.</div>
+          <div className="card__sub">These prices and the UPI QR show on the Create gym workspace page. Owners pick one plan, pay you by UPI QR, then you verify it.</div>
           {!platform ? (
             <div className="tiny dim" style={{ marginTop: 12 }}>Loading prices…</div>
           ) : (
@@ -717,6 +722,11 @@ export default function Admin() {
               </div>
               <div className="row mt-3">
                 <button className="btn btn--primary" disabled={savingPlatform} onClick={async () => {
+                  const prices = [platform.price_monthly, platform.price_quarterly, platform.price_yearly].map(Number)
+                  if (prices.some((p) => !Number.isFinite(p) || p <= 0)) {
+                    toast('Enter a price above 0 for all three plans.', 'error')
+                    return
+                  }
                   setSavingPlatform(true)
                   try {
                     const r = await gymApi('platform', { method: 'POST', body: { price_monthly: platform.price_monthly, price_quarterly: platform.price_quarterly, price_yearly: platform.price_yearly, admin_upi: platform.admin_upi, admin_qr: platform.admin_qr } })
