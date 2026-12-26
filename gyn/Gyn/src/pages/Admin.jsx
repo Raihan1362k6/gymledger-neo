@@ -359,29 +359,61 @@ export default function Admin() {
           ))}
         </div>
 
-        <div className="section-title">Workspace billing (owners pay you)</div>
+        <div className="section-title">Membership prices (owners pay you)</div>
         <div className="card card--pad mb-3">
-          <div className="card__title">Price owners pay for their gym workspace</div>
-          <div className="card__sub">Owners see this price and pay you via QR or UPI. Separate from membership plans (those are set by each owner).</div>
-          <div className="form-grid" style={{ marginTop: 10 }}>
-            <Field label="Monthly price (INR)"><input className="input" type="number" value={platform?.price_monthly ?? ''} onChange={(e) => setPlatform({ ...platform, price_monthly: Number(e.target.value) })} /></Field>
-            <Field label="Quarterly price (INR)"><input className="input" type="number" value={platform?.price_quarterly ?? ''} onChange={(e) => setPlatform({ ...platform, price_quarterly: Number(e.target.value) })} /></Field>
-            <Field label="Yearly price (INR)"><input className="input" type="number" value={platform?.price_yearly ?? ''} onChange={(e) => setPlatform({ ...platform, price_yearly: Number(e.target.value) })} /></Field>
-            <Field label="Admin UPI ID"><input className="input" value={platform?.admin_upi || ''} onChange={(e) => setPlatform({ ...platform, admin_upi: e.target.value })} placeholder="name@bank" /></Field>
-            <Field label="Admin QR image URL"><input className="input" value={platform?.admin_qr || ''} onChange={(e) => setPlatform({ ...platform, admin_qr: e.target.value })} placeholder="https://..." /></Field>
+          <div className="row-between wrap" style={{ gap: 10, marginBottom: 14 }}>
+            <div>
+              <div className="card__title">Website membership prices</div>
+              <div className="card__sub">Set what owners pay for Monthly, Quarterly and Yearly access. Owners see these prices on the plan page.</div>
+            </div>
+            <button className="btn btn--ghost btn--sm" type="button" onClick={loadBilling} disabled={savingPlatform}>
+              <RefreshCw /> Refresh
+            </button>
           </div>
-          {platform?.admin_qr && <img src={platform.admin_qr} alt="Admin QR" style={{ maxWidth: 160, marginTop: 8 }} />}
-          <div className="row mt-2">
-            <button className="btn btn--primary" disabled={savingPlatform} onClick={async () => {
-              setSavingPlatform(true)
-              try {
-                const r = await gymApi('platform', { method: 'POST', body: { price_monthly: platform.price_monthly, price_quarterly: platform.price_quarterly, price_yearly: platform.price_yearly, admin_upi: platform.admin_upi, admin_qr: platform.admin_qr } })
-                setPlatform(r.settings)
-                toast('Platform billing saved')
-              } catch (e) { toast(e.message, 'error') }
-              finally { setSavingPlatform(false) }
-            }}>Save</button>
-          </div>
+          {!platform ? (
+            <div className="tiny dim">Loading prices…</div>
+          ) : (
+            <>
+              <div className="admin-prices">
+                {[
+                  { key: 'price_monthly', label: 'Monthly', period: '1 month access' },
+                  { key: 'price_quarterly', label: 'Quarterly', period: '3 months access' },
+                  { key: 'price_yearly', label: 'Yearly', period: '12 months access' },
+                ].map((p) => (
+                  <div className="admin-price" key={p.key}>
+                    <div className="admin-price__label">{p.label}</div>
+                    <div className="admin-price__sub">{p.period}</div>
+                    <div className="admin-price__input">
+                      <span>₹</span>
+                      <input
+                        className="input"
+                        type="number"
+                        min="0"
+                        value={platform?.[p.key] ?? ''}
+                        onChange={(e) => setPlatform({ ...platform, [p.key]: Number(e.target.value) })}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <div className="form-grid" style={{ marginTop: 16 }}>
+                <Field label="Admin UPI ID"><input className="input" value={platform.admin_upi || ''} onChange={(e) => setPlatform({ ...platform, admin_upi: e.target.value })} placeholder="name@bank" /></Field>
+                <Field label="Admin QR image URL"><input className="input" value={platform.admin_qr || ''} onChange={(e) => setPlatform({ ...platform, admin_qr: e.target.value })} placeholder="https://..." /></Field>
+              </div>
+              {platform.admin_qr && <img src={platform.admin_qr} alt="Admin QR" style={{ maxWidth: 160, marginTop: 10, borderRadius: 10 }} />}
+              <div className="row mt-3">
+                <button className="btn btn--primary" disabled={savingPlatform} onClick={async () => {
+                  setSavingPlatform(true)
+                  try {
+                    const r = await gymApi('platform', { method: 'POST', body: { price_monthly: platform.price_monthly, price_quarterly: platform.price_quarterly, price_yearly: platform.price_yearly, admin_upi: platform.admin_upi, admin_qr: platform.admin_qr } })
+                    setPlatform(r.settings)
+                    toast('Membership prices saved')
+                  } catch (e) { toast(e.message, 'error') }
+                  finally { setSavingPlatform(false) }
+                }}>{savingPlatform ? 'Saving…' : 'Save prices'}</button>
+              </div>
+            </>
+          )}
         </div>
 
         <div className="card card--pad mb-3">
