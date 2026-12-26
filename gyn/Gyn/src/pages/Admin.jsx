@@ -34,23 +34,6 @@ const ROLE_VIEWS = [
   { to: '/dashboard', title: 'Gym Owner View', sub: 'Open the full gym app', icon: LayoutDashboard },
 ]
 
-const SECTIONS = [
-  { to: '/dashboard', title: 'Dashboard', sub: 'Gym at a glance', icon: LayoutDashboard },
-  { to: '/members', title: 'Members', sub: 'Directory, renewals, dues', icon: Users },
-  { to: '/payments', title: 'Payments', sub: 'Receipts and collections', icon: ReceiptIndianRupee },
-  { to: '/plans', title: 'Plans', sub: 'Pricing and durations', icon: Layers },
-  { to: '/pt', title: 'PT & Sessions', sub: 'Packages and session log', icon: Dumbbell },
-  { to: '/attendance', title: 'Check-ins', sub: 'QR and fingerprint door', icon: QrCode },
-  { to: '/staff', title: 'Staff & payroll', sub: 'Team, attendance, salary', icon: UserCog },
-  { to: '/enquiries', title: 'Enquiries', sub: 'Walk-ins and follow-ups', icon: UserPlus },
-  { to: '/expenses', title: 'Expenses', sub: 'Profit and category spend', icon: Wallet },
-  { to: '/messages', title: 'WhatsApp', sub: 'Templates, inbox, announcements', icon: MessageCircle },
-  { to: '/assistant', title: 'AI Assistant', sub: 'Ask about the gym', icon: Sparkles },
-  { to: '/devices', title: 'Devices', sub: 'Biometric and door access', icon: Fingerprint },
-  { to: '/guides', title: 'Guides', sub: 'Step-by-step help', icon: BookOpen },
-  { to: '/settings', title: 'Settings', sub: 'Profile, theme, billing, data', icon: Settings2 },
-]
-
 export default function Admin() {
   const {
     auth,
@@ -229,9 +212,6 @@ export default function Admin() {
           actions={
             <div className="row wrap" style={{ gap: 8 }}>
               <span className="badge badge--green"><ShieldCheck size={11} /> {auth.email}</span>
-              <button className="btn btn--ghost" onClick={() => navigate('/dashboard')}>
-                <LayoutDashboard /> Open app
-              </button>
               <button className="btn btn--ghost" onClick={logout}>
                 <LogOut /> Log out
               </button>
@@ -449,30 +429,6 @@ export default function Admin() {
           ))}
         </div>
 
-        <div className="section-title">Admin's own gym (not connected to any owner)</div>
-        <div className="more-grid">
-          {SECTIONS.map((s) => {
-            const Icon = s.icon
-            return (
-              <button
-                key={s.to}
-                className="more-link"
-                onClick={() => navigate(s.to)}
-                style={{ textAlign: 'left', cursor: 'pointer', color: 'inherit' }}
-              >
-                <span className="more-link__icon"><Icon /></span>
-                <span>
-                  <span className="more-link__title">{s.title}</span>
-                  <span className="more-link__sub">{s.sub}</span>
-                </span>
-              </button>
-            )
-          })}
-        </div>
-
-        <div className="auth__error auth__error--info mt-3">
-          These pages use the admin's own gym data. They do not change any gym owner's data.
-        </div>
       </div>
     </div>
   )

@@ -48,8 +48,6 @@ export default function MemberPortal() {
   const [cloudPlans, setCloudPlans] = useState([])
   const [cloudMember, setCloudMember] = useState(null)
   const [cloudPayments, setCloudPayments] = useState([])
-  const [joinCodeInput, setJoinCodeInput] = useState('')
-  const [joining, setJoining] = useState(false)
   const [payOpen, setPayOpen] = useState(false)
   const [payPlanId, setPayPlanId] = useState(null)
   const [payTxn, setPayTxn] = useState('')
@@ -105,23 +103,13 @@ export default function MemberPortal() {
         </header>
         <main className="portal__wrap">
           <div className="portal__hero">
-            <div className="portal__hello">Join your gym.</div>
-            <div className="portal__sub">Enter the gym code your owner gave you.</div>
+            <div className="portal__hello">No gym linked yet.</div>
+            <div className="portal__sub">Log out, then sign in again and select your gym.</div>
           </div>
           <div className="card card--pad">
-            <Field label="Gym code">
-              <input className="input" value={joinCodeInput} onChange={(e) => setJoinCodeInput(e.target.value.toUpperCase())} placeholder="ABC123" />
-            </Field>
-            <button className="btn btn--primary btn--block mt-2" disabled={joining} onClick={async () => {
-              setJoining(true)
-              try {
-                const r = await gymApi('join', { method: 'POST', body: { join_code: joinCodeInput } })
-                setCloudWorkspace(r.workspace); setCloudMember(r.member)
-                await loadCloud()
-                toast('Joined gym')
-              } catch (e) { toast(e.message, 'error') }
-              finally { setJoining(false) }
-            }}>{joining ? 'Joining…' : 'Join gym'}</button>
+            <button className="btn btn--primary btn--block" onClick={logout}>
+              <LogOut /> Log out
+            </button>
           </div>
         </main>
       </div>

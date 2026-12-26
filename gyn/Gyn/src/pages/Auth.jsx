@@ -35,7 +35,7 @@ const homeFor = (role) => {
 }
 
 export default function Auth() {
-  const { login, signUp, resetPassword, updatePassword, recovery, authConfigured, gym, metrics, toast } = useStore()
+  const { login, signUp, resetPassword, updatePassword, logout, recovery, authConfigured, gym, metrics, toast } = useStore()
   const location = useLocation()
   const navigate = useNavigate()
   const register = location.pathname === '/register'
@@ -103,13 +103,12 @@ export default function Auth() {
     setBusy(false)
     if (result.ok && !result.pending) {
       if (register) {
-        toast(
-          result.role === 'member'
-            ? 'Member account ready — welcome to Barbellio'
-            : 'Trainer account ready — welcome to Barbellio',
-        )
+        logout()
+        setNotice('Account created. Sign in and select your gym.')
+        navigate('/login')
+        return
       }
-      navigate(homeFor(result.role || (register ? signupRole : loginType)))
+      navigate(homeFor(result.role || loginType))
       return
     }
     if (result.pending || result.pendingApproval || result.needsConfirm) setNotice(result.message)

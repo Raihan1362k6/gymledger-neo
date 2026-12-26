@@ -111,10 +111,11 @@ function getKey(pathname) {
 }
 
 function Sidebar({ open, onClose }) {
-  const { gym, metrics, inbox, logout, auth } = useStore()
+  const { gym, inbox, logout, auth } = useStore()
   const navigate = useNavigate()
-  const planDays = Math.max(0, daysLeft(gym.planEnds))
   const unread = inbox.filter((m) => m.unread).length
+  const planName = auth?.plan ? `${auth.plan.charAt(0).toUpperCase()}${auth.plan.slice(1)}` : 'Gym'
+  const paidUntil = auth?.paidUntil
 
   return (
     <>
@@ -133,7 +134,7 @@ function Sidebar({ open, onClose }) {
           <div style={{ minWidth: 0 }}>
             <div className="gym-pill__name">{gym.name}</div>
             <div className="gym-pill__plan">
-              <span className="gym-pill__dot" /> {gym.plan} plan · {planDays}d left
+              <span className="gym-pill__dot" /> {planName} plan · {paidUntil ? `until ${fmtShortDate(paidUntil)}` : 'not paid'}
             </div>
           </div>
         </div>
@@ -167,19 +168,29 @@ function Sidebar({ open, onClose }) {
         </nav>
 
         <div className="sidebar__foot">
-          <div className="trial-card">
-            <div className="trial-card__label">
-              <Zap size={10} /> Annual plan
+          {auth?.role === 'admin' ? (
+            <div className="trial-card">
+              <div className="trial-card__label">
+                <Zap size={10} /> Admin account
+              </div>
+              <div className="trial-card__title">Full access</div>
+              <div className="trial-card__meta">Manage owners, payments and pricing</div>
+              <button className="btn btn--primary btn--block" onClick={() => navigate('/admin')}>
+                Admin panel
+              </button>
             </div>
-            <div className="trial-card__title">Everything unlocked</div>
-            <div className="trial-card__meta">{planDays} days left · renews {fmtShortDate(gym.planEnds)}</div>
-            <div className="progress">
-              <span style={{ width: '72%' }} />
+          ) : (
+            <div className="trial-card">
+              <div className="trial-card__label">
+                <Zap size={10} /> {planName} plan
+              </div>
+              <div className="trial-card__title">{paidUntil ? 'Workspace active' : 'Payment pending'}</div>
+              <div className="trial-card__meta">{paidUntil ? `Paid until ${fmtShortDate(paidUntil)}` : 'Pay the admin to activate'}</div>
+              <button className="btn btn--primary btn--block" onClick={() => navigate('/settings?tab=workspace-billing')}>
+                Manage billing
+              </button>
             </div>
-            <button className="btn btn--primary btn--block" onClick={() => navigate('/settings?tab=workspace-billing')}>
-              Manage billing
-            </button>
-          </div>
+          )}
           <div className="sidebar__user">
             <Avatar name={gym.ownerName} size="sm" />
             <div className="sidebar__user-meta">

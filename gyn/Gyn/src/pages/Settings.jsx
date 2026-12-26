@@ -30,9 +30,8 @@ const NAV = [
   { id: 'profile', label: 'Gym profile', icon: User },
   { id: 'appearance', label: 'Appearance', icon: Palette },
   { id: 'whatsapp', label: 'WhatsApp', icon: Wallet },
-  { id: 'billing', label: 'Billing & plan', icon: CreditCard },
-  { id: 'member-payments', label: 'Member payments', icon: QrCode },
-  { id: 'workspace-billing', label: 'Workspace billing', icon: Wallet },
+  { id: 'member-payments', label: 'Member payments', icon: QrCode, ownerOnly: true },
+  { id: 'workspace-billing', label: 'Workspace billing', icon: Wallet, ownerOnly: true },
   { id: 'data', label: 'Data & backup', icon: Database },
 ]
 
@@ -40,7 +39,9 @@ export default function Settings() {
   const store = useStore()
   const { gym, setTheme, updateGym, exportData, importData } = store
   const [searchParams, setSearchParams] = useSearchParams()
-  const tab = searchParams.get('tab') || 'profile'
+  const rawTab = searchParams.get('tab') || 'profile'
+  const navItems = NAV.filter((n) => !n.ownerOnly || store.auth?.role === 'owner')
+  const tab = navItems.some((n) => n.id === rawTab) ? rawTab : 'profile'
   const [form, setForm] = useState({
     name: gym.name,
     ownerName: gym.ownerName,
@@ -118,7 +119,7 @@ export default function Settings() {
 
       <div className="settings-layout">
         <div className="settings-nav">
-          {NAV.map((n) => {
+          {navItems.map((n) => {
             const Icon = n.icon
             return (
               <button key={n.id} className={cx('settings-nav__item', tab === n.id && 'active')} onClick={() => setTab(n.id)}>
