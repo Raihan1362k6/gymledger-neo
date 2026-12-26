@@ -216,6 +216,10 @@ export function StoreProvider({ children }) {
       const { data, error } = await supabase.auth.signInWithPassword({ email, password })
       if (error) return { ok: false, message: authError(error.message) }
       const role = roleOf(data.user, pickedRole)
+      if (data.user?.app_metadata?.banned === true) {
+        try { await supabase.auth.signOut() } catch { /* ignore */ }
+        return { ok: false, message: 'This gym is banned. Contact the admin.' }
+      }
       if (isPendingOwner(data.user, role)) {
         try {
           await supabase.auth.signOut()
@@ -415,7 +419,7 @@ export function StoreProvider({ children }) {
         const user = data?.session?.user
         if (alive && user) {
           const role = roleOf(user, user.user_metadata?.role)
-          if (isPendingOwner(user, role)) {
+          if (isPendingOwner(user, role) || user.app_metadata?.banned === true) {
             supabase.auth.signOut().catch(() => {})
           } else {
             openWorkspace(user, user.user_metadata?.role)

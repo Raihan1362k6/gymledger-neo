@@ -36,6 +36,7 @@ const todayIso = () => new Date().toISOString().slice(0, 10)
 
 function ownerStatus(o) {
   const today = todayIso()
+  if (o.banned) return { key: 'banned', label: 'Banned', tone: 'red' }
   if (o.paidUntil && o.paidUntil >= today) return { key: 'active', label: 'Active', tone: 'green' }
   if (o.paidUntil) return { key: 'expired', label: 'Expired', tone: 'red' }
   if (o.approved) return { key: 'unpaid', label: 'Not paid', tone: 'amber' }
@@ -127,7 +128,7 @@ export default function Admin() {
 
   const stats = useMemo(() => {
     const today = todayIso()
-    const activeGyms = owners.filter((o) => o.paidUntil && o.paidUntil >= today).length
+    const activeGyms = owners.filter((o) => !o.banned && o.paidUntil && o.paidUntil >= today).length
     const pendingCount = ownerPayments.filter((p) => p.status === 'pending').length
     const revenue = ownerPayments
       .filter((p) => p.status === 'approved')
@@ -143,6 +144,7 @@ export default function Admin() {
         if (ownerFilter === 'active' && status !== 'active') return false
         if (ownerFilter === 'unpaid' && !(status === 'unpaid' || status === 'new' || status === 'expired')) return false
         if (ownerFilter === 'new' && status !== 'new') return false
+        if (ownerFilter === 'banned' && status !== 'banned') return false
       }
       if (!q) return true
       return [o.gymName, o.name, o.email].some((v) => String(v || '').toLowerCase().includes(q))
@@ -390,6 +392,7 @@ export default function Admin() {
                 ['active', 'Active'],
                 ['unpaid', 'Needs payment'],
                 ['new', 'Registrations'],
+                ['banned', 'Banned'],
               ].map(([key, label]) => (
                 <button
                   key={key}
@@ -443,6 +446,7 @@ export default function Admin() {
                     <select
                       className="input"
                       value={grantPlan[o.id] || plan}
+                      disabled={o.banned}
                       onChange={(e) => setGrantPlan({ ...grantPlan, [o.id]: e.target.value })}
                       aria-label={`Plan for ${o.gymName || o.email}`}
                     >
@@ -452,7 +456,7 @@ export default function Admin() {
                     </select>
                     <button
                       className="btn btn--primary btn--sm"
-                      disabled={working === `grant-${o.id}`}
+                      disabled={o.banned || working === `grant-${o.id}`}
                       onClick={() => runOwnerAction(`grant-${o.id}`, async () => {
                         await gymApi('owner-grant', { method: 'POST', body: { owner_id: o.id, plan: grantPlan[o.id] || plan } })
                         toast('Membership granted')
@@ -463,7 +467,7 @@ export default function Admin() {
                     </button>
                     <button
                       className="btn btn--ghost btn--sm"
-                      disabled={working === `cancel-${o.id}`}
+                      disabled={o.banned || working === `cancel-${o.id}`}
                       onClick={() => runOwnerAction(`cancel-${o.id}`, async () => {
                         await gymApi('owner-cancel', { method: 'POST', body: { owner_id: o.id } })
                         toast('Membership cancelled', 'info')
@@ -472,6 +476,34 @@ export default function Admin() {
                     >
                       Cancel
                     </button>
+                    {o.banned ? (
+                      <button
+                        className="btn btn--primary btn--sm"
+                        disabled={working === `unban-${o.id}`}
+                        onClick={() => runOwnerAction(`unban-${o.id}`, async () => {
+                          await gymApi('owner-unban', { method: 'POST', body: { owner_id: o.id } })
+                          toast('Gym unbanned')
+                          await refreshAll()
+                        })}
+                      >
+                        <CheckCircle2 /> {working === `unban-${o.id}` ? 'Saving…' : 'Unban'}
+                      </button>
+                    ) : (
+                      <button
+                        className="btn btn--ghost btn--sm"
+                        disabled={working === `ban-${o.id}`}
+                        onClick={() => {
+                          if (!window.confirm('Ban this gym? The owner, members and trainers will lose access.')) return
+                          runOwnerAction(`ban-${o.id}`, async () => {
+                            await gymApi('owner-ban', { method: 'POST', body: { owner_id: o.id } })
+                            toast('Gym banned', 'info')
+                            await refreshAll()
+                          })
+                        }}
+                      >
+                        <XCircle /> {working === `ban-${o.id}` ? 'Saving…' : 'Ban'}
+                      </button>
+                    )}
                     <button
                       className="btn btn--danger btn--sm"
                       disabled={working === `delete-${o.id}`}
@@ -738,7 +770,7 @@ export default function Admin() {
                 <div><span>Plan</span><b>{detail.owner?.plan || detailFor?.plan || '—'}</b></div>
                 <div><span>Paid until</span><b>{detail.owner?.paidUntil || detail.gym?.paid_until || 'Not paid'}</b></div>
                 <div><span>Gym code</span><b className="mono">{detail.gym?.join_code || detailFor?.joinCode || '—'}</b></div>
-                <div><span>Status</span><b>{detail.owner?.approved ? 'Approved' : 'Pending'}</b></div>
+                <div><span>Status</span><b>{detail.owner?.banned ? 'Banned' : (detail.owner?.approved ? 'Approved' : 'Pending')}</b></div>
                 <div><span>Joined</span><b>{detail.owner?.createdAt ? String(detail.owner.createdAt).slice(0, 10) : '—'}</b></div>
               </div>
             </section>

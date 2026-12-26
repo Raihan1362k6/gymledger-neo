@@ -51,7 +51,27 @@ function isAdmin(caller) {
 }
 
 function isApprovedOwner(caller) {
-  return roleOf(caller) === 'owner' && caller?.app_metadata?.workspace_approved === true
+  return roleOf(caller) === 'owner' && caller?.app_metadata?.workspace_approved === true && caller?.app_metadata?.banned !== true
+}
+
+async function isOwnerBanned(ownerId) {
+  if (!ownerId) return false
+  const r = await jsonFetch(`${SUPABASE_URL}/auth/v1/admin/users/${encodeURIComponent(ownerId)}`, { headers: authHeaders() })
+  return Boolean(r.ok && r.data?.app_metadata?.banned === true)
+}
+
+async function setOwnerBanned(ownerId, banned) {
+  const found = await jsonFetch(`${SUPABASE_URL}/auth/v1/admin/users/${encodeURIComponent(ownerId)}`, { headers: authHeaders() })
+  const user = found.ok ? found.data : null
+  if (!user) return false
+  const r = await jsonFetch(`${SUPABASE_URL}/auth/v1/admin/users/${encodeURIComponent(ownerId)}`, {
+    method: 'PUT',
+    headers: { ...authHeaders(), 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      app_metadata: { ...(user.app_metadata || {}), banned: banned === true },
+    }),
+  })
+  return r.ok
 }
 
 function joinCode() {
@@ -184,11 +204,15 @@ module.exports = async (req, res) => {
 
     // --- Public list of active gyms (members and trainers pick their gym at login) ---
     if (req.method === 'GET' && action === 'gyms') {
-      const { ok, data } = await jsonFetch(`${SUPABASE_URL}/rest/v1/workspaces?select=id,gym_name,paid_until&order=gym_name.asc`, { headers: authHeaders() })
-      if (!ok) { res.status(500).json({ error: 'Could not load gyms.' }); return }
+      const [wsRes, users] = await Promise.all([
+        jsonFetch(`${SUPABASE_URL}/rest/v1/workspaces?select=id,gym_name,paid_until&order=gym_name.asc`, { headers: authHeaders() }),
+        listAllUsersGym(),
+      ])
+      if (!wsRes.ok) { res.status(500).json({ error: 'Could not load gyms.' }); return }
+      const bannedIds = new Set(users.filter((u) => u.app_metadata?.banned === true).map((u) => u.id))
       const today = new Date().toISOString().slice(0, 10)
-      const gyms = (Array.isArray(data) ? data : [])
-        .filter((w) => w.gym_name && w.paid_until && w.paid_until >= today)
+      const gyms = (Array.isArray(wsRes.data) ? wsRes.data : [])
+        .filter((w) => w.gym_name && w.paid_until && w.paid_until >= today && !bannedIds.has(w.id))
         .map((w) => ({ id: w.id, name: w.gym_name }))
       res.status(200).json({ ok: true, gyms })
       return
@@ -204,6 +228,9 @@ module.exports = async (req, res) => {
       }
       const linked = await linkedWorkspace(caller)
       if (!linked) { res.status(200).json({ ok: true, workspace: null, member: null, role: roleOf(caller) }); return }
+      if (await isOwnerBanned(linked.workspace.id)) {
+        res.status(403).json({ error: 'This gym is banned.' }); return
+      }
       res.status(200).json({ ok: true, workspace: linked.workspace, member: linked.member, role: roleOf(caller) })
       return
     }
@@ -283,6 +310,9 @@ module.exports = async (req, res) => {
         res.status(400).json({ error: 'Select your gym.' }); return
       }
       if (!ws) { res.status(404).json({ error: 'Gym not found.' }); return }
+      if (await isOwnerBanned(ws.id)) {
+        res.status(403).json({ error: 'This gym is banned.' }); return
+      }
       const today = new Date().toISOString().slice(0, 10)
       if (!ws.paid_until || ws.paid_until < today) {
         res.status(403).json({ error: 'This gym is not active right now.' }); return
@@ -351,6 +381,9 @@ module.exports = async (req, res) => {
       if (!caller || roleOf(caller) !== 'member') { res.status(403).json({ error: 'Only members can submit a payment.' }); return }
       const linked = await linkedWorkspace(caller)
       if (!linked) { res.status(400).json({ error: 'Join a gym first.' }); return }
+      if (await isOwnerBanned(linked.workspace.id)) {
+        res.status(403).json({ error: 'This gym is banned.' }); return
+      }
       const ws = linked.workspace
       const member = linked.member
       const planId = body.plan_id || null
@@ -437,6 +470,7 @@ module.exports = async (req, res) => {
 
     if (req.method === 'POST' && action === 'workspace-payment') {
       if (!caller || roleOf(caller) !== 'owner') { res.status(403).json({ error: 'Sign in as a gym owner to pay.' }); return }
+      if (caller.app_metadata?.banned === true) { res.status(403).json({ error: 'This gym is banned.' }); return }
       const ws = await ensureWorkspace(caller)
       const txn = String(body.txn_id || '').trim()
       if (!txn) { res.status(400).json({ error: 'Enter the transaction ID.' }); return }
@@ -519,6 +553,7 @@ module.exports = async (req, res) => {
           approved: u.app_metadata?.workspace_approved === true,
           plan: u.app_metadata?.workspace_plan || u.user_metadata?.workspace_plan || w?.plan || 'yearly',
           paidUntil: u.app_metadata?.workspace_paid_until || w?.paid_until || null,
+          banned: u.app_metadata?.banned === true,
           joinCode: w?.join_code || '',
         }
       })
@@ -551,6 +586,7 @@ module.exports = async (req, res) => {
         approved: ownerUser.app_metadata?.workspace_approved === true,
         plan: ownerUser.app_metadata?.workspace_plan || ownerUser.user_metadata?.workspace_plan || ws?.plan || 'yearly',
         paidUntil: ownerUser.app_metadata?.workspace_paid_until || ws?.paid_until || null,
+        banned: ownerUser.app_metadata?.banned === true,
       } : null
       const trainers = users
         .filter((u) => roleOf(u) === 'trainer' && u.app_metadata?.gym_id === ownerId)
@@ -572,6 +608,17 @@ module.exports = async (req, res) => {
         memberPayments: mpRes.ok ? (mpRes.data || []) : [],
         workspacePayments: wpRes.ok ? (wpRes.data || []) : [],
       })
+      return
+    }
+
+    if (req.method === 'POST' && (action === 'owner-ban' || action === 'owner-unban')) {
+      if (!isAdmin(caller)) { res.status(403).json({ error: 'Only admin.' }); return }
+      const ownerId = String(body.owner_id || '')
+      if (!ownerId) { res.status(400).json({ error: 'Send the owner id.' }); return }
+      const banned = action === 'owner-ban'
+      const okSet = await setOwnerBanned(ownerId, banned)
+      if (!okSet) { res.status(404).json({ error: 'Gym owner not found.' }); return }
+      res.status(200).json({ ok: true, banned })
       return
     }
 
