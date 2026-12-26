@@ -1,7 +1,6 @@
 import { useEffect } from 'react'
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { StoreProvider, useStore } from './store'
-import Cursor3D from './components/Cursor3D'
 import Layout from './components/Layout'
 import { Toasts } from './components/ui'
 import Dashboard from './pages/Dashboard'
@@ -129,7 +128,6 @@ export default function App() {
   return (
     <StoreProvider>
       <BrowserRouter basename="/app">
-        <Cursor3D />
         <Router />
         <Toasts />
       </BrowserRouter>
