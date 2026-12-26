@@ -22,7 +22,7 @@ import {
   XCircle,
 } from 'lucide-react'
 import { useStore } from '../store'
-import { gymApi } from '../lib/api'
+import { getToken, gymApi } from '../lib/api'
 import { Badge, Field, Modal } from '../components/ui'
 import { fmtDate, money } from '../lib/utils'
 
@@ -62,6 +62,7 @@ export default function Admin() {
   const [ownersLoading, setOwnersLoading] = useState(false)
   const [grantPlan, setGrantPlan] = useState({})
   const [savingPlatform, setSavingPlatform] = useState(false)
+  const [qrUploading, setQrUploading] = useState(false)
   const [ownerQuery, setOwnerQuery] = useState('')
   const [ownerFilter, setOwnerFilter] = useState('all')
   const [paymentFilter, setPaymentFilter] = useState('all')
@@ -188,7 +189,28 @@ export default function Admin() {
       return
     }
     const reader = new FileReader()
-    reader.onload = () => setPlatform((p) => ({ ...(p || {}), admin_qr: String(reader.result || '') }))
+    reader.onload = async () => {
+      setQrUploading(true)
+      try {
+        const token = await getToken()
+        const res = await fetch('/api/upload', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
+          body: JSON.stringify({ image: String(reader.result || '') }),
+        })
+        const data = await res.json().catch(() => ({}))
+        if (!res.ok) throw new Error(data.error || 'Could not upload the QR image.')
+        setPlatform((p) => ({ ...(p || {}), admin_qr: data.url }))
+        toast('QR image uploaded')
+      } catch (err) {
+        toast(err.message || 'Upload failed. Try again.', 'error')
+      } finally {
+        setQrUploading(false)
+      }
+    }
     reader.readAsDataURL(file)
     e.target.value = ''
   }
@@ -627,10 +649,10 @@ export default function Admin() {
               <div className="admin-qr">
                 <div className="admin-qr__info">
                   <div className="card__title" style={{ fontSize: 12 }}>Manual payment QR</div>
-                  <div className="card__sub">Owners scan this QR to pay you. Upload a QR image or paste an image link. Then save.</div>
-                  <label className="btn btn--ghost btn--sm" style={{ marginTop: 10, cursor: 'pointer' }}>
-                    Upload QR image
-                    <input type="file" accept="image/*" style={{ display: 'none' }} onChange={onQrFile} />
+                  <div className="card__sub">Owners scan this QR to pay you. Upload a QR image (stored on Cloudinary) or paste an image link. Then save.</div>
+                  <label className={`btn btn--ghost btn--sm${qrUploading ? ' is-busy' : ''}`} style={{ marginTop: 10, cursor: 'pointer', opacity: qrUploading ? 0.6 : 1 }}>
+                    {qrUploading ? 'Uploading…' : 'Upload QR image'}
+                    <input type="file" accept="image/*" style={{ display: 'none' }} onChange={onQrFile} disabled={qrUploading} />
                   </label>
                   <Field label="Or QR image URL">
                     <input
