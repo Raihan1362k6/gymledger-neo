@@ -177,9 +177,25 @@ export default function Auth() {
             ))}
           </div>
           <div className="row wrap mt-4" style={{ gap: 9 }}>
-            <span className="hero-chip"><ShieldCheck /> Data in browser</span>
-            <span className="hero-chip"><Sparkles /> AI included</span>
-            <span className="hero-chip"><Zap /> No card needed</span>
+            <span className="hero-chip"><ShieldCheck /> Secure login</span>
+            <span className="hero-chip"><Sparkles /> Cloud sync</span>
+            <span className="hero-chip"><Zap /> Fast setup</span>
+          </div>
+          <div className="auth__preview">
+            <div className="auth__preview-row">
+              <div className="auth__preview-tile">
+                <span>Active members</span>
+                <b>{metrics.activeCount}</b>
+              </div>
+              <div className="auth__preview-tile">
+                <span>Collected this month</span>
+                <b>{money(metrics.monthRevenue)}</b>
+              </div>
+              <div className="auth__preview-tile">
+                <span>Dues pending</span>
+                <b>{money(metrics.duesTotal)}</b>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -355,7 +371,7 @@ export default function Auth() {
             {register ? (
               <>Already have a workspace? <Link to="/login">Sign in</Link></>
             ) : (
-              <>New here? <Link to="/create-workspace">Create a gym workspace</Link></>
+              <>New here? <Link to="/create-workspace" className="auth__cta">Create a gym workspace</Link></>
             )}
             <div style={{ marginTop: 8 }}>
               <a href="/">← Back to the home page</a>

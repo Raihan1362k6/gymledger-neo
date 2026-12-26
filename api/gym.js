@@ -152,9 +152,8 @@ module.exports = async (req, res) => {
   const caller = token ? await callerFromToken(token) : null
 
   try {
-    // --- Platform settings (read by any signed-in user) ---
+    // --- Platform settings (public: prices and admin QR show on the plan page) ---
     if (req.method === 'GET' && action === 'platform') {
-      if (!caller) { res.status(401).json({ error: 'Sign in first.' }); return }
       const { ok, data } = await jsonFetch(`${SUPABASE_URL}/rest/v1/platform_settings?id=eq.1&select=*`, { headers: authHeaders() })
       if (!ok || !Array.isArray(data) || !data.length) { res.status(500).json({ error: 'Could not load platform settings.' }); return }
       res.status(200).json({ ok: true, settings: data[0] })
@@ -394,7 +393,7 @@ module.exports = async (req, res) => {
     }
 
     if (req.method === 'POST' && action === 'workspace-payment') {
-      if (!isApprovedOwner(caller)) { res.status(403).json({ error: 'Only approved owners can pay the workspace fee.' }); return }
+      if (!caller || roleOf(caller) !== 'owner') { res.status(403).json({ error: 'Sign in as a gym owner to pay.' }); return }
       const ws = await ensureWorkspace(caller)
       const txn = String(body.txn_id || '').trim()
       if (!txn) { res.status(400).json({ error: 'Enter the transaction ID.' }); return }
@@ -446,6 +445,7 @@ module.exports = async (req, res) => {
               body: JSON.stringify({
                 app_metadata: {
                   ...(user.app_metadata || {}),
+                  workspace_approved: true,
                   workspace_paid_until: payment.period_end,
                   workspace_plan: payment.plan || user.app_metadata?.workspace_plan || 'yearly',
                 },
